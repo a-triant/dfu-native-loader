@@ -43,6 +43,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/syscall.h>
 #include <time.h>
 #include <unistd.h>
@@ -486,6 +487,7 @@ static unsigned dfu_input_console_scroll_diag_count;
 static unsigned dfu_fn_history_diag_count;
 static unsigned dfu_fn_dpad_diag_count;
 static unsigned dfu_fn_poll_diag_count;
+static unsigned console_route_diag_count;
 static unsigned dfu_fn_profile_diag_count;
 /* History edges consumed by the native console bridge.  Bit 0 = D-pad Up,
  * bit 1 = D-pad Down, bit 2 = L1, bit 3 = R1.  The matching release is
@@ -3179,7 +3181,7 @@ static void dfu_performance_osd_draw_graph(
             (float)layout.footer_width - 20.0f, 17.0f, footer_scale, 1.0f,
             0.90f, 0.60f);
         dfu_performance_osd_draw_label(
-            "FN+L1/R1 PAGE  FN+START FREEZE  FN+X CLOSE",
+            "PAGE FN+L1/R1 or L2+R-STICK   FN+START FREEZE   CLOSE FN+X, L2+R3",
             (float)layout.footer_x + 10.0f,
             (float)layout.footer_y + 26.0f,
             (float)layout.footer_width - 20.0f, 17.0f, footer_scale, 0.82f,
@@ -3506,12 +3508,31 @@ static void dfu_sdl_gl_swap_window(void *window)
     dfu_tls_guard_restore(guard);
 }
 
+/* The guest declares a new render size on its window before it draws the
+ * frames for that size.  Refreshing the scaling target here, at the bind that
+ * starts such a frame, keeps it in step with the guest; refreshing only at the
+ * next swap would let one frame render at the new size into a target sized for
+ * the old one, which shows as the image shrinking into a corner. */
+static void dfu_present_refresh_guest_size(void)
+{
+    int guest_width = 0;
+    int guest_height = 0;
+
+    if (!dfu_android_guest_surface_size(&guest_width, &guest_height))
+        return;
+    dfu_present_queue_set_guest_size(guest_width, guest_height,
+                                     sdl_drawable_width, sdl_drawable_height);
+}
+
 /* Guest FBO 0 is redirected to the current queue slot so the guest never
  * renders into the SDL window back buffer while the queue owns presentation. */
 static void dfu_present_bind_framebuffer_guest(unsigned int target,
                                                unsigned int framebuffer)
 {
-    unsigned int mapped = dfu_present_queue_map_fbo(framebuffer);
+    unsigned int mapped;
+
+    dfu_present_refresh_guest_size();
+    mapped = dfu_present_queue_map_fbo(framebuffer);
 
     /* This veneer replaces the wrapped GL symbol, so it must keep the
      * observatory's FBO accounting in step itself. */
@@ -4386,24 +4407,41 @@ static int dfu_input_fn_dispatch(void *opaque, dfu_fn_service_action action)
 
                 if (closed && dfu_osk_is_visible(dfu_input_osk))
                     dfu_osk_force_close(dfu_input_osk);
+                if (console_route_diag_count < 32u) {
+                    ++console_route_diag_count;
+                    fprintf(stderr,
+                            "DFU_SVC_CONSOLE button=%d state=%d owner_close=%d\n",
+                            companion, console_state, closed);
+                }
                 (void)snprintf(
                     detail, sizeof(detail),
                     "fn=1 combo=Y action=owner-console-toggle "
                     "console_state=%d route=%s",
                     console_state,
                     closed ? "owner-console-close-toggle"
-                           : "owner-console-close-unavailable");
+                           : "owner-console-close-fallback-backquote");
                 dfu_input_diag(detail);
-                return 1;
+                if (closed)
+                    return 1;
+                /* The owner refused the close: fall through to the same
+                 * BackQuote toggle that opens the console, instead of
+                 * leaving the player inside it. */
+            } else {
+                if (console_route_diag_count < 32u) {
+                    ++console_route_diag_count;
+                    fprintf(stderr,
+                            "DFU_SVC_CONSOLE button=%d state=%d backquote=1\n",
+                            companion, console_state);
+                }
+                (void)snprintf(
+                    detail, sizeof(detail),
+                    "fn=1 combo=Y action=owner-console-toggle console_state=%d "
+                    "route=%s keycode=68",
+                    console_state,
+                    console_state == 0 ? "owner-console-open-backquote"
+                                       : "owner-console-state-unknown-backquote");
+                dfu_input_diag(detail);
             }
-            (void)snprintf(
-                detail, sizeof(detail),
-                "fn=1 combo=Y action=owner-console-toggle console_state=%d "
-                "route=%s keycode=68",
-                console_state,
-                console_state == 0 ? "owner-console-open-backquote"
-                                   : "owner-console-state-unknown-backquote");
-            dfu_input_diag(detail);
             dfu_input_inject_key_code(68, 0, 0x01000611, 1, 1);
             dfu_input_inject_key_code(68, 0, 0x01000611, 1, 0);
         }
@@ -4475,6 +4513,86 @@ static int dfu_input_fn_dispatch(void *opaque, dfu_fn_service_action action)
     default:
         return 1;
     }
+}
+
+/* With L2 held and the performance OSD on screen, the right stick pages the
+ * OSD exactly like FN+L1/R1.  It is a latch, not a repeat: the stick has to
+ * come back near center before the next page. */
+static int dfu_input_osd_stick_latch;
+
+/* L2 and R2 arrive as trigger axes on the controller path, not as buttons.
+ * Latch them with a little hysteresis so a resting trigger cannot chatter. */
+static int dfu_input_trigger_latch[2];
+
+static int dfu_input_trigger_down(unsigned index, float normalized)
+{
+    if (index >= sizeof(dfu_input_trigger_latch) /
+                     sizeof(dfu_input_trigger_latch[0]))
+        return 0;
+    if (dfu_input_trigger_latch[index]) {
+        if (normalized < 0.35f)
+            dfu_input_trigger_latch[index] = 0;
+    } else if (normalized > 0.5f) {
+        dfu_input_trigger_latch[index] = 1;
+    }
+    return dfu_input_trigger_latch[index];
+}
+
+/* Feeds the L2 service chords.  Only the controller path reports the triggers
+ * as axes; a raw joystick reports them as buttons 6 and 7, which already reach
+ * the service through dfu_fn_service_handle_button(). */
+static void dfu_input_service_trigger_axis(unsigned axis, float normalized)
+{
+    static int diag_state[2] = {-1, -1};
+    static unsigned diag_count;
+    unsigned index;
+    int down;
+
+    if (!sdl_input_controller)
+        return;
+    if (axis == DFU_EXIT_GESTURE_AXIS_L2) {
+        index = 0;
+        down = dfu_input_trigger_down(0, normalized);
+        (void)dfu_fn_service_handle_l2(&dfu_input_fn_service, down);
+    } else if (axis == 5u) {
+        index = 1;
+        down = dfu_input_trigger_down(1, normalized);
+        (void)dfu_fn_service_handle_button(
+            &dfu_input_fn_service, DFU_FN_SERVICE_BUTTON_R2, down);
+    } else {
+        return;
+    }
+    if (down != diag_state[index] && diag_count < 32u) {
+        ++diag_count;
+        diag_state[index] = down;
+        fprintf(stderr, "DFU_SVC_TRIGGER axis=%u down=%d value=%.3f\n",
+                axis, down, (double)normalized);
+    }
+}
+
+static void dfu_input_osd_stick_page(unsigned axis, float normalized)
+{
+    int direction;
+
+    if (axis != 2u)
+        return;
+    if (!dfu_performance_osd_is_visible(&dfu_input_performance) ||
+        !dfu_fn_service_l2_down(&dfu_input_fn_service)) {
+        dfu_input_osd_stick_latch = 0;
+        return;
+    }
+    direction = normalized > 0.6f ? 1 : (normalized < -0.6f ? -1 : 0);
+    if (direction == 0) {
+        dfu_input_osd_stick_latch = 0;
+        return;
+    }
+    if (direction == dfu_input_osd_stick_latch)
+        return;
+    dfu_input_osd_stick_latch = direction;
+    (void)dfu_input_fn_dispatch(NULL,
+                                direction > 0
+                                    ? DFU_FN_SERVICE_ACTION_OSD_NEXT
+                                    : DFU_FN_SERVICE_ACTION_OSD_PREVIOUS);
 }
 
 static int dfu_input_fn_companion(int button, int down)
@@ -4857,17 +4975,118 @@ static int dfu_input_inject_pointer_at(int action, int button_state,
     return 1;
 }
 
+/* The resolution the guest is rendering at.  The guest declares it on its own
+ * window before drawing that size, and the window is created with the same
+ * launcher value, so the live window is authoritative from the first frame.
+ * The exported settings file remains the fallback for calls that run before
+ * the guest has a window; reading it avoids calling into Unity from the input
+ * path, which is not safe while the runtime is still starting. */
+static int dfu_input_guest_size(int *width, int *height)
+{
+    static time_t cached_mtime;
+    static int cached_width;
+    static int cached_height;
+    static int cache_valid;
+    const char *path = getenv("DFU_GUEST_SETTINGS");
+    struct stat info;
+    FILE *file;
+    char line[256];
+    int parsed_width = 0;
+    int parsed_height = 0;
+
+    if (!width || !height)
+        return 0;
+    if (dfu_android_guest_surface_size(width, height))
+        return 1;
+    if (!path || !*path)
+        return 0;
+    if (stat(path, &info) != 0)
+        return 0;
+    if (!cache_valid || cached_mtime != info.st_mtime) {
+        file = fopen(path, "r");
+        if (!file)
+            return 0;
+        while (fgets(line, sizeof(line), file)) {
+            char *value = strchr(line, '=');
+            char *name = line;
+            long parsed;
+
+            if (!value)
+                continue;
+            *value++ = '\0';
+            while (*name == ' ' || *name == '\t')
+                ++name;
+            parsed = strtol(value, NULL, 10);
+            if (parsed < 320 || parsed > 8192)
+                continue;
+            if (strncmp(name, "ResolutionWidth", 15) == 0)
+                parsed_width = (int)parsed;
+            else if (strncmp(name, "ResolutionHeight", 16) == 0)
+                parsed_height = (int)parsed;
+        }
+        fclose(file);
+        cached_width = parsed_width;
+        cached_height = parsed_height;
+        cached_mtime = info.st_mtime;
+        cache_valid = 1;
+        if (cached_width > 0 && cached_height > 0)
+            fprintf(stderr, "[SURFACE] settings=%dx%d\n", cached_width,
+                    cached_height);
+    }
+    if (cached_width <= 0 || cached_height <= 0)
+        return 0;
+    *width = cached_width;
+    *height = cached_height;
+    return 1;
+}
+
 static int dfu_input_inject_pointer(int action, int button_state)
 {
-    return dfu_input_inject_pointer_at(action, button_state,
-                                       dfu_input_pointer.x,
-                                       dfu_input_pointer.y);
+    float x = dfu_input_pointer.x;
+    float y = dfu_input_pointer.y;
+    int guest_width = 0;
+    int guest_height = 0;
+
+    /* The visible cursor lives in window pixels, but the game thinks in its own
+     * configured resolution.  While the two differ, a click sent in window
+     * pixels lands somewhere else: the item under the cursor never activates
+     * and the game snaps its cursor to the wrong point.  At the panel's own
+     * resolution both are equal and nothing is rescaled. */
+    if (dfu_input_guest_size(&guest_width, &guest_height) &&
+        guest_width > 0 && guest_height > 0 &&
+        dfu_input_pointer.width > 0 && dfu_input_pointer.height > 0 &&
+        (guest_width != dfu_input_pointer.width ||
+         guest_height != dfu_input_pointer.height)) {
+        x *= (float)guest_width / (float)dfu_input_pointer.width;
+        y *= (float)guest_height / (float)dfu_input_pointer.height;
+    }
+    return dfu_input_inject_pointer_at(action, button_state, x, y);
 }
 
 static int dfu_input_dispatch_ui_pointer(void *opaque, int action,
                                          int button_state, float x, float y)
 {
+    int guest_width = 0;
+    int guest_height = 0;
+    int source_width = dfu_input_pointer.width > 0 ? dfu_input_pointer.width
+                                                   : sdl_window_width;
+    int source_height = dfu_input_pointer.height > 0
+                            ? dfu_input_pointer.height
+                            : sdl_window_height;
+
     (void)opaque;
+    /* The owner hands activation coordinates in window pixels after mapping its
+     * own cursor, while the guest reads MotionEvent in its render resolution.
+     * Scale exactly like the motion path, otherwise a press lands 640/480 of the
+     * way for every non-native resolution.  The pointer geometry is only
+     * initialised in pointer mode, so fall back to the live window size. */
+    if (dfu_input_guest_size(&guest_width, &guest_height) &&
+        guest_width > 0 && guest_height > 0 && source_width > 0 &&
+        source_height > 0 &&
+        (guest_width != source_width || guest_height != source_height)) {
+        x *= (float)guest_width / (float)source_width;
+        y *= (float)guest_height / (float)source_height;
+    }
     return dfu_input_inject_pointer_at(action, button_state, x, y);
 }
 
@@ -5650,6 +5869,9 @@ static void dfu_input_set_button(int button, int down)
                     dfu_fn_service_is_down(&dfu_input_fn_service));
         }
     }
+    if ((button == DFU_INPUT_BUTTON_L2 || button == DFU_INPUT_BUTTON_R3) &&
+        dfu_input_fn_companion(button, down))
+        return;
     if (dfu_fn_service_is_down(&dfu_input_fn_service) &&
         (button == DFU_INPUT_BUTTON_UP || button == DFU_INPUT_BUTTON_DOWN) &&
         dfu_input_fn_companion(button, down))
@@ -5837,11 +6059,17 @@ static void dfu_input_set_button_direct(int button, int down)
                 ++snap_a_edge_trace;
                 fprintf(stderr,
                         "[PRV2 SNAP-A] n=%d stage=a-edge down=%d result=%d "
-                        "consumed=%d latch=%d\n",
+                        "consumed=%d latch=%d pointer_context=%d "
+                        "activation=%.1f,%.1f port=%.1f,%.1f "
+                        "port_size=%dx%d\n",
                         snap_a_edge_trace, down, (int)activation_result,
                         dfu_input_ui_activation_consumed(activation_result),
                         dfu_ui_activation_is_down(
-                            &dfu_input_ui_activation));
+                            &dfu_input_ui_activation),
+                        pointer_context, (double)activation_x,
+                        (double)activation_y, (double)dfu_input_pointer.x,
+                        (double)dfu_input_pointer.y,
+                        dfu_input_pointer.width, dfu_input_pointer.height);
             }
         }
         if (dfu_input_ui_activation_consumed(activation_result)) {
@@ -5982,6 +6210,8 @@ static void dfu_input_set_axis(unsigned axis, int16_t value,
 #endif
     if (axis < 2u)
         dfu_input_physical_left_axes[axis] = value;
+    dfu_input_osd_stick_page(axis, normalized);
+    dfu_input_service_trigger_axis(axis, normalized);
     if (axis == DFU_EXIT_GESTURE_AXIS_L2)
         dfu_exit_gesture_note_l2(
             &dfu_input_exit_gesture, normalized > 0.0f,
@@ -7204,6 +7434,47 @@ static void dfu_input_handle_event(const dfu_sdl_event *event)
         (void)dfu_input_open_controller();
 }
 
+static unsigned dfu_surface_probe_polls;
+static int dfu_surface_probe_done;
+static int dfu_resolution_ladder_done;
+static int dfu_resolution_ladder_panel_width;
+static int dfu_resolution_ladder_panel_height;
+static unsigned dfu_resolution_ladder_attempts;
+static unsigned dfu_resolution_ladder_wait_polls;
+
+#define DFU_RESOLUTION_LADDER_RETRY_POLLS 30u
+#define DFU_RESOLUTION_LADDER_MAX_ATTEMPTS 20u
+
+/* The owner builds its resolution ladder from the render size, which collapses
+ * the list whenever the game renders below the panel.  The panel bounds are
+ * only known from the live drawable, so the measurement is taken after the
+ * surface probe and retried for a while in case the owner UI is not up yet. */
+static void dfu_input_widen_resolution_ladder(void)
+{
+    if (!dfu_surface_probe_done || dfu_resolution_ladder_done)
+        return;
+    if (dfu_resolution_ladder_attempts > 0u &&
+        ++dfu_resolution_ladder_wait_polls <
+            DFU_RESOLUTION_LADDER_RETRY_POLLS)
+        return;
+    dfu_resolution_ladder_wait_polls = 0;
+    ++dfu_resolution_ladder_attempts;
+    if (dfu_resolution_ladder_panel_width > 0 &&
+        dfu_resolution_ladder_panel_height > 0 &&
+        dfu_osk_widen_resolution_ladder(dfu_input_osk,
+                                        dfu_resolution_ladder_panel_width,
+                                        dfu_resolution_ladder_panel_height)) {
+        dfu_resolution_ladder_done = 1;
+        return;
+    }
+    if (dfu_resolution_ladder_attempts < DFU_RESOLUTION_LADDER_MAX_ATTEMPTS)
+        return;
+    dfu_resolution_ladder_done = 1;
+    fprintf(stderr, "[RESOLUTION] panel=%dx%d ladder=unavailable\n",
+            dfu_resolution_ladder_panel_width,
+            dfu_resolution_ladder_panel_height);
+}
+
 static int dfu_input_poll(void)
 {
     int pointer_mode;
@@ -7257,10 +7528,52 @@ static int dfu_input_poll(void)
         dfu_controller_profile_input_tick(&dfu_input_profile_input, now_ns);
 #endif
     if (dfu_input_osk && dfu_osk_is_visible(dfu_input_osk)) {
+        /* A visible console or OSK owns gameplay input, but the service chords
+         * on L2 still need the trigger axes.  Without this sample the console
+         * could only be closed with a button, never with its own chord. */
+        if (sdl_input_controller && sdl_game_controller_get_axis_pointer) {
+            int16_t raw = sdl_game_controller_get_axis_pointer(
+                sdl_input_controller, (int)DFU_EXIT_GESTURE_AXIS_L2);
+
+            dfu_input_service_trigger_axis(
+                DFU_EXIT_GESTURE_AXIS_L2, dfu_input_contract_axis(raw, 1));
+            raw = sdl_game_controller_get_axis_pointer(sdl_input_controller, 5);
+            dfu_input_service_trigger_axis(5u,
+                                           dfu_input_contract_axis(raw, 1));
+        }
         dfu_input_poll_console_scroll_axis();
         dfu_input_suppress_for_osk();
         return 0;
     }
+    /* One-shot measurement a few seconds in: the screen the game believes it
+     * has versus the resolution it renders and the window it is shown in.  A
+     * resolution-related input problem can then be read straight from the log
+     * instead of being inferred. */
+    if (!dfu_surface_probe_done && ++dfu_surface_probe_polls >= 120u) {
+        int surface_width = 0;
+        int surface_height = 0;
+        int guest_width = 0;
+        int guest_height = 0;
+        int have_surface =
+            dfu_input_osk &&
+            dfu_osk_get_ui_surface_contract(dfu_input_osk, &surface_width,
+                                            &surface_height);
+        int have_guest =
+            dfu_input_guest_size(&guest_width, &guest_height);
+
+        fprintf(stderr,
+                "[SURFACE] ascreen=%dx%d available=%d guest=%dx%d available=%d "
+                "window=%dx%d drawable=%dx%d\n",
+                surface_width, surface_height, have_surface, guest_width,
+                guest_height, have_guest, sdl_window_width, sdl_window_height,
+                sdl_drawable_width, sdl_drawable_height);
+        dfu_surface_probe_done = 1;
+        dfu_resolution_ladder_panel_width =
+            sdl_drawable_width > 0 ? sdl_drawable_width : sdl_window_width;
+        dfu_resolution_ladder_panel_height =
+            sdl_drawable_height > 0 ? sdl_drawable_height : sdl_window_height;
+    }
+    dfu_input_widen_resolution_ladder();
     dfu_input_update_event_geometry();
     pointer_mode = dfu_input_pointer_mode;
     poll_sequence = ++dfu_input_poll_sequence;
@@ -7325,9 +7638,11 @@ static int dfu_input_poll(void)
                           (int)DFU_INPUT_SDL_CONTROLLER_FN) != 0;
 #if defined(DFU_CONTROLLER_PROFILE_RUNTIME_IN_BUILD)
         if (!dfu_input_profile_note_fn(fn_down, now_ns))
-            (void)dfu_fn_service_handle_fn(&dfu_input_fn_service, fn_down);
+            (void)dfu_fn_service_handle_fn_source(
+                &dfu_input_fn_service, DFU_FN_SERVICE_SOURCE_POLL, fn_down);
 #else
-        (void)dfu_fn_service_handle_fn(&dfu_input_fn_service, fn_down);
+        (void)dfu_fn_service_handle_fn_source(
+            &dfu_input_fn_service, DFU_FN_SERVICE_SOURCE_POLL, fn_down);
 #endif
         for (int button = 0; button < button_count; ++button) {
             int mapped = button_ordinals[button];
@@ -8688,6 +9003,19 @@ static EGLSurface facade_make_surface(int is_window, const EGLint *attributes)
     result->is_window = is_window;
     result->width = is_window ? sdl_drawable_width : 16;
     result->height = is_window ? sdl_drawable_height : 16;
+    if (is_window) {
+        /* The guest may run at a resolution of its own; the surface it queries
+         * must report that resolution, or the game keeps the panel size for
+         * layout and hit-testing while it renders at the smaller one. */
+        int guest_width = 0;
+        int guest_height = 0;
+
+        if (dfu_input_guest_size(&guest_width, &guest_height) &&
+            guest_width > 0 && guest_height > 0) {
+            result->width = guest_width;
+            result->height = guest_height;
+        }
+    }
     if (!is_window && attributes) {
         for (const EGLint *item = attributes; *item != EGL_NONE; item += 2) {
             if (item[0] == EGL_WIDTH && item[1] > 0)
@@ -8965,6 +9293,63 @@ static EGLBoolean dfu_egl_query_surface(EGLDisplay value, EGLSurface handle,
 
 #define DFU_EGL_SWAP_RETURN(value) return (value)
 
+/* One line per distinct present geometry.  "scaled" means the guest renders
+ * at its own resolution into a target the port fits to the drawable;
+ * "direct" means the guest renders into the drawable itself.  "live" is the
+ * size the guest last declared on its window, "guest" is the size the presenter
+ * is actually using; the two differ on a frame where the guest changed size
+ * without going through a bind.  The viewport is what the guest rendered, and
+ * "target" says whether a guest-sized framebuffer exists for this frame.
+ * Nothing is printed while all of them stay the same. */
+static void dfu_present_state_report(void)
+{
+    static gl_get_integerv_fn get_integerv;
+    static int last_guest_width = -1;
+    static int last_guest_height = -1;
+    static int last_live_width = -1;
+    static int last_live_height = -1;
+    static int last_drawable_width = -1;
+    static int last_drawable_height = -1;
+    int guest_width = 0;
+    int guest_height = 0;
+    int live_width = 0;
+    int live_height = 0;
+    int have_guest;
+    int have_live;
+    int viewport[4] = {0, 0, 0, 0};
+    int scaled;
+
+    have_live = dfu_android_guest_surface_size(&live_width, &live_height);
+    have_guest = dfu_present_queue_guest_size(&guest_width, &guest_height);
+    if (!have_live && !have_guest)
+        return;
+    if (guest_width == last_guest_width && guest_height == last_guest_height &&
+        live_width == last_live_width && live_height == last_live_height &&
+        sdl_drawable_width == last_drawable_width &&
+        sdl_drawable_height == last_drawable_height)
+        return;
+    last_guest_width = guest_width;
+    last_guest_height = guest_height;
+    last_live_width = live_width;
+    last_live_height = live_height;
+    last_drawable_width = sdl_drawable_width;
+    last_drawable_height = sdl_drawable_height;
+    scaled = have_guest && (guest_width != sdl_drawable_width ||
+                            guest_height != sdl_drawable_height);
+    if (!get_integerv)
+        get_integerv = (gl_get_integerv_fn)lookup_handle(gles_handle,
+                                                         "glGetIntegerv");
+    if (get_integerv)
+        get_integerv(DFU_GL_VIEWPORT, viewport);
+    fprintf(stderr,
+            "PRESENT_QUEUE state=%s guest=%dx%d live=%dx%d drawable=%dx%d "
+            "viewport=%dx%d target=%s\n",
+            scaled ? "scaled" : "direct", guest_width, guest_height,
+            live_width, live_height, sdl_drawable_width, sdl_drawable_height,
+            viewport[2], viewport[3],
+            dfu_present_queue_guest_target_ready() ? "fbo" : "none");
+}
+
 static EGLBoolean dfu_egl_swap_buffers_locked(EGLDisplay value,
                                               EGLSurface handle);
 
@@ -9083,6 +9468,7 @@ static EGLBoolean dfu_egl_swap_buffers_locked(EGLDisplay value,
      * the authentic host presentation.  It is the only place the port-owned
      * visual cursor is allowed to touch the color buffer. */
     dfu_input_refresh_live_viewport();
+    dfu_present_state_report();
     dfu_perf_observatory_guest_frame_end();
     dfu_performance_osd_note_render_counters();
 #if defined(DFU_NATIVE_CONTROLLER_SETTINGS_IN_RUNTIME)
@@ -9114,8 +9500,20 @@ static EGLBoolean dfu_egl_swap_buffers_locked(EGLDisplay value,
     host_swap_call_ns = dfu_graphics_monotonic_nanos();
     dfu_frame_timing_scope host_swap_timing;
     dfu_frame_timing_begin(&host_swap_timing, DFU_FRAME_TIMING_SDL_SWAP);
-    if (!dfu_present_queue_active() || dfu_present_queue_submit(NULL) != 0)
+    {
+        int guest_width = 0;
+        int guest_height = 0;
+
+        if (dfu_input_guest_size(&guest_width, &guest_height))
+            dfu_present_queue_set_guest_size(guest_width, guest_height,
+                                             sdl_drawable_width,
+                                             sdl_drawable_height);
+    }
+    if (!dfu_present_queue_active() || dfu_present_queue_submit(NULL) != 0) {
+        (void)dfu_present_queue_blit_guest_to_default(sdl_drawable_width,
+                                                      sdl_drawable_height);
         dfu_sdl_gl_swap_window(sdl_window);
+    }
     dfu_frame_timing_end(&host_swap_timing);
     uint64_t now = dfu_graphics_monotonic_nanos();
     dfu_performance_osd_note_swap_time(
@@ -9900,6 +10298,25 @@ static int prepare_sdl(dfu_graphics_status *status, int width, int height)
     sdl_window_width = window_width;
     sdl_window_height = window_height;
     dfu_input_update_event_geometry();
+    {
+        /* Announce the guest's own resolution before the guest resolves any GL
+         * entry point: the framebuffer veneer is chosen at that moment.  The
+         * drawable size is not queried yet at this point, and the guest size is
+         * compared against it to decide whether a scaling target is needed, so
+         * the window size stands in for it here: on this backend they are the
+         * same surface. */
+        int guest_width = 0;
+        int guest_height = 0;
+
+        if (dfu_input_guest_size(&guest_width, &guest_height))
+            dfu_present_queue_set_guest_size(guest_width, guest_height,
+                                             sdl_drawable_width > 0
+                                                 ? sdl_drawable_width
+                                                 : sdl_window_width,
+                                             sdl_drawable_height > 0
+                                                 ? sdl_drawable_height
+                                                 : sdl_window_height);
+    }
     status->sdl_window_created = 1;
     /* The frontend leaves its own pointer on the DRM cursor plane and the
      * KMSDRM backend would keep drawing it over the game; the port has its own

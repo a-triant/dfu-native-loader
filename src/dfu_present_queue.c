@@ -79,6 +79,12 @@ typedef void GLvoid;
 #define GL_DRAW_FRAMEBUFFER_BINDING 0x8CA6
 #define GL_SCISSOR_TEST 0x0C11
 #define GL_COLOR_BUFFER_BIT 0x00004000
+#define GL_RGBA 0x1908
+#define GL_UNSIGNED_BYTE 0x1401
+#define GL_TEXTURE_WRAP_S 0x2802
+#define GL_TEXTURE_WRAP_T 0x2803
+#define GL_CLAMP_TO_EDGE 0x812F
+#define GL_LINEAR 0x2601
 #define PQ_MODE_BLIT 1
 #define PQ_MODE_FBO 2
 
@@ -175,6 +181,10 @@ typedef void (*gl_renderbuffer_storage_fn)(GLenum target, GLenum format,
 typedef void (*gl_framebuffer_renderbuffer_fn)(GLenum target, GLenum attachment,
                                                GLenum renderbuffertarget,
                                                GLuint renderbuffer);
+typedef void (*gl_tex_image_2d_fn)(GLenum target, GLint level,
+                                   GLint internalformat, GLsizei width,
+                                   GLsizei height, GLint border, GLenum format,
+                                   GLenum type, const void *pixels);
 
 struct pq_slot {
     struct gbm_bo *bo;
@@ -258,6 +268,18 @@ static gl_delete_renderbuffers_fn gl_delete_renderbuffers_p;
 static gl_bind_renderbuffer_fn gl_bind_renderbuffer_p;
 static gl_renderbuffer_storage_fn gl_renderbuffer_storage_p;
 static gl_framebuffer_renderbuffer_fn gl_framebuffer_renderbuffer_p;
+static gl_tex_image_2d_fn gl_tex_image_2d_p;
+
+/* Guest render target.  The panel-sized window back buffer cannot serve a game
+ * that runs at another resolution, so the guest is redirected into a texture of
+ * its own size and the queue blits it onto the slot with independent X/Y
+ * scaling.  All fields stay zero while the two sizes are equal, which keeps the
+ * qualified present path byte-for-byte unchanged. */
+static int guest_width;
+static int guest_height;
+static GLuint guest_fbo;
+static GLuint guest_tex;
+static GLuint guest_depth;
 
 static void page_flip_handler(int fd, unsigned int sequence, unsigned int sec,
                               unsigned int usec, void *data)
@@ -375,6 +397,8 @@ static int resolve_symbols(void)
         "glBindFramebuffer");
     gl_gen_framebuffers_p = (gl_gen_framebuffers_fn)dfu_graphics_raw_gl_symbol(
         "glGenFramebuffers");
+    gl_tex_image_2d_p = (gl_tex_image_2d_fn)dfu_graphics_raw_gl_symbol(
+        "glTexImage2D");
     gl_delete_framebuffers_p =
         (gl_delete_framebuffers_fn)dfu_graphics_raw_gl_symbol(
             "glDeleteFramebuffers");
@@ -606,13 +630,127 @@ void dfu_present_queue_bind_target(void)
     gl_bind_framebuffer_p(GL_FRAMEBUFFER, slots[frame_index % 3].fbo);
 }
 
+static int guest_scaling_active(void)
+{
+    return guest_width > 0 && guest_height > 0 &&
+           (guest_width != width_px || guest_height != height_px);
+}
+
+/* Create the guest target on first use, while a GL context is current. */
+static int ensure_guest_target(void)
+{
+    GLint prev_draw = 0;
+    GLint prev_read = 0;
+    GLenum status;
+
+    if (!guest_scaling_active())
+        return 0;
+    if (guest_fbo && guest_tex)
+        return 1;
+    if (!gl_tex_image_2d_p || !gl_gen_framebuffers_p ||
+        !gl_gen_textures_p)
+        (void)resolve_symbols();
+    if (!gl_tex_image_2d_p || !gl_gen_textures_p || !gl_bind_texture_p ||
+        !gl_gen_framebuffers_p || !gl_bind_framebuffer_p ||
+        !gl_framebuffer_texture2d_p || !gl_gen_renderbuffers_p ||
+        !gl_bind_renderbuffer_p || !gl_renderbuffer_storage_p ||
+        !gl_framebuffer_renderbuffer_p || !gl_check_framebuffer_status_p) {
+        fprintf(stderr, "PRESENT_QUEUE guest-target=FAIL reason=symbols\n");
+        return -1;
+    }
+    if (gl_get_integerv_p) {
+        gl_get_integerv_p(GL_READ_FRAMEBUFFER_BINDING, &prev_read);
+        gl_get_integerv_p(GL_DRAW_FRAMEBUFFER_BINDING, &prev_draw);
+    }
+    gl_gen_textures_p(1, &guest_tex);
+    gl_bind_texture_p(GL_TEXTURE_2D, guest_tex);
+    if (gl_tex_parameteri_p) {
+        gl_tex_parameteri_p(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        gl_tex_parameteri_p(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        gl_tex_parameteri_p(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        gl_tex_parameteri_p(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    }
+    gl_tex_image_2d_p(GL_TEXTURE_2D, 0, GL_RGBA, guest_width, guest_height, 0,
+                      GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    gl_gen_framebuffers_p(1, &guest_fbo);
+    gl_bind_framebuffer_p(GL_FRAMEBUFFER, guest_fbo);
+    gl_framebuffer_texture2d_p(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                               GL_TEXTURE_2D, guest_tex, 0);
+    gl_gen_renderbuffers_p(1, &guest_depth);
+    gl_bind_renderbuffer_p(GL_RENDERBUFFER, guest_depth);
+    gl_renderbuffer_storage_p(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8,
+                              guest_width, guest_height);
+    gl_framebuffer_renderbuffer_p(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT,
+                                  GL_RENDERBUFFER, guest_depth);
+    status = gl_check_framebuffer_status_p(GL_FRAMEBUFFER);
+    gl_bind_texture_p(GL_TEXTURE_2D, 0);
+    gl_bind_framebuffer_p(GL_READ_FRAMEBUFFER, (GLuint)prev_read);
+    gl_bind_framebuffer_p(GL_DRAW_FRAMEBUFFER, (GLuint)prev_draw);
+    if (status != GL_FRAMEBUFFER_COMPLETE) {
+        fprintf(stderr, "PRESENT_QUEUE guest-target=FAIL status=0x%x\n",
+                (unsigned)status);
+        guest_fbo = 0;
+        guest_tex = 0;
+        return -1;
+    }
+    fprintf(stderr, "PRESENT_QUEUE guest-target=PASS size=%dx%d drawable=%dx%d\n",
+            guest_width, guest_height, width_px, height_px);
+    return 1;
+}
+
+void dfu_present_queue_set_guest_size(int width, int height, int drawable_width,
+                                      int drawable_height)
+{
+    /* The drawable can follow a window change, so keep it current instead of
+     * latching the value from the first call.  When the queue owns the
+     * scanout, width_px/height_px are its buffer size and stay untouched. */
+    if (drawable_width > 0 && drawable_height > 0 && !active) {
+        width_px = drawable_width;
+        height_px = drawable_height;
+    }
+    if (width < 0 || height < 0)
+        return;
+    if (width == guest_width && height == guest_height)
+        return;
+    guest_width = width;
+    guest_height = height;
+    /* The old target belongs to the previous resolution; drop the handles and
+     * let the next frame recreate them at the new size. */
+    guest_fbo = 0;
+    guest_tex = 0;
+    guest_depth = 0;
+    fprintf(stderr, "PRESENT_QUEUE guest-size=%dx%d drawable=%dx%d\n", width,
+            height, width_px, height_px);
+}
+
 unsigned dfu_present_queue_map_fbo(unsigned framebuffer)
 {
-    if (!active || present_mode != PQ_MODE_FBO)
+    if (framebuffer == 0 && guest_scaling_active()) {
+        if (ensure_guest_target() > 0)
+            return guest_fbo;
+        return 0;
+    }
+    if (!active)
         return framebuffer;
-    if (framebuffer == 0)
+    if (framebuffer == 0 && present_mode == PQ_MODE_FBO)
         return slots[frame_index % 3].fbo;
     return framebuffer;
+}
+
+/* Stretch the guest frame into the window back buffer.  Used by the ordinary
+ * SDL present path when the guest resolution differs from the drawable. */
+int dfu_present_queue_blit_guest_to_default(int dst_width, int dst_height)
+{
+    if (!guest_scaling_active() || !guest_fbo || !gl_blit_framebuffer_p ||
+        !gl_bind_framebuffer_p)
+        return 0;
+    if (dst_width <= 0 || dst_height <= 0)
+        return 0;
+    gl_bind_framebuffer_p(GL_READ_FRAMEBUFFER, guest_fbo);
+    gl_bind_framebuffer_p(GL_DRAW_FRAMEBUFFER, 0);
+    gl_blit_framebuffer_p(0, 0, guest_width, guest_height, 0, 0, dst_width,
+                          dst_height, GL_COLOR_BUFFER_BIT, GL_LINEAR);
+    return 1;
 }
 
 static int wait_pending_flip(int timeout_ms)
@@ -705,12 +843,20 @@ static void present_blit_to_slot(int slot)
         scissor = 1;
         gl_disable_p(GL_SCISSOR_TEST);
     }
-    gl_bind_framebuffer_p(GL_READ_FRAMEBUFFER, 0);
+    gl_bind_framebuffer_p(GL_READ_FRAMEBUFFER,
+                          guest_scaling_active() && guest_fbo ? guest_fbo : 0);
     gl_bind_framebuffer_p(GL_DRAW_FRAMEBUFFER, slots[slot].fbo);
     /* GL's window origin is bottom-left; the panel scans row 0 from the top,
      * so the copy has to invert Y or the picture appears upside down. */
-    gl_blit_framebuffer_p(0, height_px, width_px, 0, 0, 0, width_px, height_px,
-                          GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    if (guest_scaling_active() && guest_fbo) {
+        /* The guest rendered at its own resolution: stretch the whole frame
+         * onto the panel instead of copying it one-to-one. */
+        gl_blit_framebuffer_p(0, guest_height, guest_width, 0, 0, 0, width_px,
+                              height_px, GL_COLOR_BUFFER_BIT, GL_LINEAR);
+    } else {
+        gl_blit_framebuffer_p(0, height_px, width_px, 0, 0, 0, width_px,
+                              height_px, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    }
     if (scissor)
         gl_enable_p(GL_SCISSOR_TEST);
     gl_bind_framebuffer_p(GL_READ_FRAMEBUFFER, (GLuint)prev_read);
@@ -886,23 +1032,58 @@ void dfu_present_queue_shutdown(void)
     fprintf(stderr, "PRESENT_QUEUE shutdown=done\n");
 }
 
+/* The raw entry point normally comes from the provider library the graphics
+ * layer opened.  A process that already has GLES loaded under another soname
+ * still exports the symbol, so fall back once before declaring the veneer
+ * unusable. */
+static gl_bind_framebuffer_fn resolve_bind_framebuffer(void)
+{
+    void *address;
+
+    if (gl_bind_framebuffer_p)
+        return gl_bind_framebuffer_p;
+    address = dfu_graphics_raw_gl_symbol("glBindFramebuffer");
+    if (!address)
+        address = dlsym(RTLD_DEFAULT, "glBindFramebuffer");
+    gl_bind_framebuffer_p = (gl_bind_framebuffer_fn)address;
+    return gl_bind_framebuffer_p;
+}
+
 int dfu_present_queue_bind_ready(void)
 {
-    if (!gl_bind_framebuffer_p)
-        gl_bind_framebuffer_p =
-            (gl_bind_framebuffer_fn)dfu_graphics_raw_gl_symbol(
-                "glBindFramebuffer");
-    return gl_bind_framebuffer_p != NULL;
+    if (!resolve_bind_framebuffer())
+        return 0;
+    /* The guest resolves GL entry points once, when it creates its context.
+     * Whether the guest needs a guest-sized target at that moment says nothing
+     * about the rest of the session: a game that starts at the panel size and
+     * is switched to a smaller size later still has to be intercepted.  The
+     * veneer therefore stays installed for every bind and forwards unchanged
+     * while no target is needed. */
+    return 1;
+}
+
+int dfu_present_queue_guest_size(int *width, int *height)
+{
+    if (guest_width <= 0 || guest_height <= 0)
+        return 0;
+    if (width)
+        *width = guest_width;
+    if (height)
+        *height = guest_height;
+    return 1;
+}
+
+int dfu_present_queue_guest_target_ready(void)
+{
+    return guest_fbo != 0;
 }
 
 void dfu_present_queue_bind_raw(unsigned target, unsigned framebuffer)
 {
-    if (!gl_bind_framebuffer_p)
-        gl_bind_framebuffer_p =
-            (gl_bind_framebuffer_fn)dfu_graphics_raw_gl_symbol(
-                "glBindFramebuffer");
-    if (gl_bind_framebuffer_p)
-        gl_bind_framebuffer_p((GLenum)target, (GLuint)framebuffer);
+    gl_bind_framebuffer_fn bind = resolve_bind_framebuffer();
+
+    if (bind)
+        bind((GLenum)target, (GLuint)framebuffer);
 }
 
 unsigned dfu_present_queue_current_fbo(void)

@@ -1184,8 +1184,9 @@ static void refresh_text(dfu_performance_osd *state)
         add_line(state, "RSS %s Avail %s",
                  state->metrics.rss_available ? rss : "N/A",
                  state->metrics.mem_available_available ? available : "N/A");
-        add_line(state, "FN+L1/R1 PAGE  FN+START FREEZE");
-        add_line(state, "FN+X CLOSE");
+        add_line(state, "PAGE FN+L1/R1, L2+R-STICK");
+        add_line(state, "FREEZE FN+START");
+        add_line(state, "CLOSE FN+X, L2+R3");
         return;
     }
     if (state->screen == DFU_PERFORMANCE_OSD_SCREEN_DETAILED) {
@@ -1284,8 +1285,9 @@ static void refresh_text(dfu_performance_osd *state)
         add_line(state, "Cost frame %.2f draw %.2f ms",
                  (double)state->frame_timing_update_cost_ns / 1000000.0,
                  (double)state->draw_cost_ns / 1000000.0);
-        add_line(state, "FN+L1/R1 PAGE  FN+START FREEZE");
-        add_line(state, "FN+X CLOSE");
+        add_line(state, "PAGE FN+L1/R1, L2+R-STICK");
+        add_line(state, "FREEZE FN+START");
+        add_line(state, "CLOSE FN+X, L2+R3");
         return;
     }
     if (state->screen >= DFU_PERFORMANCE_OSD_SCREEN_FRAME_TIME &&
@@ -1421,7 +1423,8 @@ static void refresh_text(dfu_performance_osd *state)
         }
         add_line(state, state->frozen ? "FROZEN  FN+START RESUME"
                                       : "LIVE  FN+START FREEZE");
-        add_line(state, "FN+L1/R1 PAGE  FN+X CLOSE");
+        add_line(state, "PAGE FN+L1/R1, L2+R-STICK");
+        add_line(state, "CLOSE FN+X, L2+R3");
         add_line(state, "N/A MEANS UNAVAILABLE");
         return;
     }

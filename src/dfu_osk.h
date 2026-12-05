@@ -37,6 +37,7 @@ typedef void *(*dfu_osk_class_get_method_from_name_fn)(void *klass,
 typedef void (*dfu_osk_field_get_value_fn)(void *object, void *field,
                                            void *value);
 typedef void (*dfu_osk_field_static_get_value_fn)(void *field, void *value);
+typedef void (*dfu_osk_field_static_set_value_fn)(void *field, void *value);
 typedef uint32_t (*dfu_osk_field_get_offset_fn)(void *field);
 typedef void *(*dfu_osk_runtime_invoke_fn)(void *method, void *object,
                                            void **parameters,
@@ -59,6 +60,7 @@ typedef struct dfu_osk_managed_api {
     dfu_osk_class_get_method_from_name_fn class_get_method_from_name;
     dfu_osk_field_get_value_fn field_get_value;
     dfu_osk_field_static_get_value_fn field_static_get_value;
+    dfu_osk_field_static_set_value_fn field_static_set_value;
     dfu_osk_field_get_offset_fn field_get_offset;
     dfu_osk_runtime_invoke_fn runtime_invoke;
     dfu_osk_object_get_class_fn object_get_class;
@@ -338,6 +340,20 @@ int dfu_osk_get_ui_pointer_contract(
  * cursor to have been activated by analog input. */
 int dfu_osk_get_ui_surface_contract(dfu_osk *state, int *surface_width,
                                     int *surface_height);
+/* The owner builds its resolution list from the current render size, so a
+ * lower-than-panel render size collapses the list to one repeated entry.
+ * Widen only the private resolution ladder bound to the live panel size.
+ * The panel dimensions are measured at runtime; nothing here assumes a
+ * particular device resolution.  Returns 1 when the ladder is already usable
+ * or was widened, 0 while the owner contract is not ready. */
+int dfu_osk_widen_resolution_ladder(dfu_osk *state, int panel_width,
+                                    int panel_height);
+/* Locate the (width, height) pair inside a Nullable<Vector2Int> image.  The
+ * wrapper's field order is an implementation detail, so the pair is found by
+ * value rather than assumed.  Returns the byte offset, or -1 when the image
+ * does not contain that pair. */
+int dfu_osk_nullable_pair_offset(const unsigned char *bytes, size_t size,
+                                 int width, int height);
 void dfu_osk_force_close(dfu_osk *state);
 /* Reuse the qualified controller keyboard model/renderer for native loader
  * text entry.  take_native_text_result returns 1 for Done, -1 for Cancel,

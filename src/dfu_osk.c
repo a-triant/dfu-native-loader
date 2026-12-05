@@ -561,6 +561,9 @@ nxloader_result dfu_osk_configure(dfu_osk *state,
     api.field_static_get_value =
         (dfu_osk_field_static_get_value_fn)osk_find_export(
             il2cpp, "il2cpp_field_static_get_value");
+    api.field_static_set_value =
+        (dfu_osk_field_static_set_value_fn)osk_find_export(
+            il2cpp, "il2cpp_field_static_set_value");
     api.field_get_offset = (dfu_osk_field_get_offset_fn)osk_find_export(
         il2cpp, "il2cpp_field_get_offset");
     api.runtime_invoke = (dfu_osk_runtime_invoke_fn)osk_find_export(
@@ -1660,6 +1663,78 @@ int dfu_osk_get_ui_surface_contract(dfu_osk *state, int *surface_width,
                                     int *surface_height)
 {
     return osk_read_ui_surface(state, surface_width, surface_height);
+}
+
+int dfu_osk_nullable_pair_offset(const unsigned char *bytes, size_t size,
+                                 int width, int height)
+{
+    size_t offset;
+
+    if (!bytes)
+        return -1;
+    for (offset = 0; offset + 8u <= size; offset += 4u) {
+        int32_t first;
+        int32_t second;
+
+        memcpy(&first, bytes + offset, sizeof(first));
+        memcpy(&second, bytes + offset + 4u, sizeof(second));
+        if ((first == width && second == height) ||
+            (first == height && second == width))
+            return (int)offset;
+    }
+    return -1;
+}
+
+int dfu_osk_widen_resolution_ladder(dfu_osk *state, int panel_width,
+                                    int panel_height)
+{
+    unsigned char value[16];
+    int32_t current_width = 0;
+    int32_t current_height = 0;
+    int32_t current_max;
+    int32_t current_min;
+    int32_t panel_max;
+    int32_t panel_min;
+    int value_at;
+    void *field;
+
+    if (!state || !state->configured ||
+        !state->api.class_get_field_from_name ||
+        !state->api.field_static_get_value ||
+        !state->api.field_static_set_value)
+        return 0;
+    if (panel_width <= 0 || panel_height <= 0)
+        return 0;
+    if (!osk_read_ui_surface(state, &current_width, &current_height))
+        return 0;
+
+    current_max = current_width > current_height ? current_width
+                                                 : current_height;
+    current_min = current_width > current_height ? current_height
+                                                 : current_width;
+    panel_max = panel_width > panel_height ? panel_width : panel_height;
+    panel_min = panel_width > panel_height ? panel_height : panel_width;
+    /* The ladder already covers the panel, or the render size is larger than
+     * the surface it is shown in.  Leave the owner value alone. */
+    if (panel_max <= current_max || panel_min <= 0)
+        return 1;
+
+    field = state->api.class_get_field_from_name(state->dfu_class,
+                                                 "baseScreenResolution");
+    if (!field)
+        return 0;
+    memset(value, 0, sizeof(value));
+    state->api.field_static_get_value(field, value);
+    value_at = dfu_osk_nullable_pair_offset(value, sizeof(value), current_max,
+                                            current_min);
+    if (value_at < 0)
+        return 0;
+    memcpy(value + value_at, &panel_max, sizeof(panel_max));
+    memcpy(value + value_at + 4, &panel_min, sizeof(panel_min));
+    state->api.field_static_set_value(field, value);
+    fprintf(stderr, "[RESOLUTION] panel=%dx%d guest=%dx%d ladder=widened\n",
+            panel_max, panel_min, current_max, current_min);
+    return 1;
 }
 
 static size_t osk_append_utf8(char *destination, size_t capacity, size_t at,

@@ -8,6 +8,7 @@
 #include <poll.h>
 #include <pthread.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -41,6 +42,32 @@ static pthread_key_t looper_key;
 static int looper_key_error;
 static int default_width = 640;
 static int default_height = 480;
+static int display_env_applied;
+static int guest_surface_width;
+static int guest_surface_height;
+static int guest_surface_valid;
+static int env_dimension(const char *name, int fallback);
+
+/* The launcher knows the resolution the game is configured for.  When it
+ * exports it, report that size through the display metrics as well, so the
+ * game sees one consistent screen size instead of the panel size for metrics
+ * and its own resolution for rendering.  Applied once: a later surface resize
+ * from the guest still wins through dfu_android_window_set_size(). */
+static void android_display_apply_env(void)
+{
+    int width;
+    int height;
+
+    if (display_env_applied)
+        return;
+    display_env_applied = 1;
+    width = env_dimension("DFU_SURFACE_WIDTH", default_width);
+    height = env_dimension("DFU_SURFACE_HEIGHT", default_height);
+    if (width > 0 && height > 0) {
+        default_width = width;
+        default_height = height;
+    }
+}
 
 static int env_dimension(const char *name, int fallback)
 {
@@ -61,6 +88,38 @@ static void window_init_size(dfu_native_window *window)
     window->height = env_dimension("DFU_SURFACE_HEIGHT", default_height);
 }
 
+/* The size the guest last declared for its window buffers.  Unity reports a
+ * resolution change through ANativeWindow_setBuffersGeometry before it draws
+ * at that resolution, so this is the live render size.  The packaged settings
+ * file only changes when the game saves its settings, which is a separate
+ * moment and can trail the frames that already render at the new size. */
+void dfu_android_guest_surface_note(int width, int height)
+{
+    if (width <= 0 || height <= 0 || width > 16384 || height > 16384)
+        return;
+    pthread_mutex_lock(&android_lock);
+    guest_surface_width = width;
+    guest_surface_height = height;
+    guest_surface_valid = 1;
+    pthread_mutex_unlock(&android_lock);
+}
+
+int dfu_android_guest_surface_size(int *width, int *height)
+{
+    int valid;
+
+    pthread_mutex_lock(&android_lock);
+    valid = guest_surface_valid;
+    if (valid) {
+        if (width)
+            *width = guest_surface_width;
+        if (height)
+            *height = guest_surface_height;
+    }
+    pthread_mutex_unlock(&android_lock);
+    return valid;
+}
+
 void dfu_android_window_set_size(int width, int height)
 {
     pthread_mutex_lock(&android_lock);
@@ -78,6 +137,7 @@ void dfu_android_display_get_size(int *width, int *height)
 
     if (!width || !height)
         return;
+    android_display_apply_env();
     pthread_mutex_lock(&android_lock);
     current_width = default_width;
     current_height = default_height;
@@ -100,6 +160,14 @@ dfu_native_window *dfu_android_window_from_surface(void *surface)
     }
     pthread_mutex_lock(&android_lock);
     window_init_size(window);
+    /* The first surface seeds the live geometry from the same launcher
+     * values the display metrics use.  A later surface must not overwrite a
+     * size the guest has already declared for itself. */
+    if (!guest_surface_valid && window->width > 0 && window->height > 0) {
+        guest_surface_width = window->width;
+        guest_surface_height = window->height;
+        guest_surface_valid = 1;
+    }
     pthread_mutex_unlock(&android_lock);
     return window;
 }
@@ -160,15 +228,36 @@ static int android_window_height(const dfu_native_window *window)
 static int android_window_geometry(dfu_native_window *window, int width,
                                    int height, int format)
 {
+    int changed;
+    int surface_width;
+    int surface_height;
     (void)format;
     if (!window_valid(window))
         return -EINVAL;
     pthread_mutex_lock(&window->lock);
+    changed = (width > 0 && width != window->width) ||
+              (height > 0 && height != window->height);
     if (width > 0)
         window->width = width;
     if (height > 0)
         window->height = height;
+    surface_width = window->width;
+    surface_height = window->height;
+    if (changed)
+        fprintf(stderr, "[WINDOW] geometry=%dx%d format=%d\n", window->width,
+                window->height, format);
     pthread_mutex_unlock(&window->lock);
+    /* Publish the size the guest will draw at before it draws the frame: the
+     * presenter reads this to size its scaling target, and waiting for the
+     * settings file or the next swap leaves one frame rendering into the old
+     * target. */
+    dfu_android_guest_surface_note(surface_width, surface_height);
+    /* The guest resized its own surface.  Report the same size through the
+     * display metrics as well: the game derives its screen size from there, and
+     * a stale value makes it hit-test in one resolution while it renders in
+     * another, so menu activation misses by the difference. */
+    if (width > 0 || height > 0)
+        dfu_android_window_set_size(width, height);
     return 0;
 }
 

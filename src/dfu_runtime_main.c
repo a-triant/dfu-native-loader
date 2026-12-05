@@ -131,20 +131,39 @@ static float splash_fraction(const char *line)
 {
     if (strstr(line, "preparation=PASS") || strstr(line, "preparation=FAIL"))
         return 1.0f;
-    if (strstr(line, "verifying-staged-owner-files"))
+    if (strstr(line, "recording-owner-files"))
         return 0.90f;
+    if (strstr(line, "name=validate"))
+        return 0.80f;
+    if (strstr(line, "runtime-cooker") || strstr(line, "compact-v2") ||
+        strstr(line, "array-optimization"))
+        return 0.74f;
     if (strstr(line, "addressables=") || strstr(line, "external-data="))
         return 0.72f;
+    if (strstr(line, "name=stage-copy"))
+        return 0.65f;
+    if (strstr(line, "name=unzip"))
+        return 0.50f;
     if (strstr(line, "extracting-owner-files"))
         return 0.42f;
+    if (strstr(line, "extract-location"))
+        return 0.34f;
     if (strstr(line, "space-preflight"))
         return 0.28f;
-    if (strstr(line, "apk-identity"))
+    if (strstr(line, "name=verify-generated"))
+        return 0.26f;
+    if (strstr(line, "name=fast-check") || strstr(line, "apk-identity"))
         return 0.22f;
+    if (strstr(line, "name=game-data"))
+        return 0.18f;
     if (strstr(line, "validating-archive"))
         return 0.14f;
     if (strstr(line, "apk-check"))
         return 0.08f;
+    if (strstr(line, "name=apk-scan"))
+        return 0.06f;
+    if (strstr(line, "name=layout"))
+        return 0.02f;
     return 0.04f;
 }
 
@@ -152,26 +171,49 @@ static void splash_phase(const char *line, char *out, size_t size)
 {
     if (!out || size == 0)
         return;
+    if (line[0] == '\0') {
+        snprintf(out, size, "preparing");
+        return;
+    }
     if (strstr(line, "preparation=PASS"))
         snprintf(out, size, "starting the game");
     else if (strstr(line, "preparation=FAIL"))
         snprintf(out, size, "preparation failed");
-    else if (strstr(line, "extracting-owner-files"))
+    else if (strstr(line, "recording-owner-files"))
+        snprintf(out, size, "recording files");
+    else if (strstr(line, "name=validate"))
+        snprintf(out, size, "checking game files");
+    else if (strstr(line, "runtime-cooker") || strstr(line, "compact-v2") ||
+             strstr(line, "array-optimization"))
+        snprintf(out, size, "checking game data");
+    else if (strstr(line, "name=stage-copy"))
+        snprintf(out, size, "preparing game files");
+    else if (strstr(line, "name=unzip"))
+        snprintf(out, size, "unpacking the game");
+    else if (strstr(line, "extracting-owner-files") ||
+             strstr(line, "extract-location"))
         snprintf(out, size, "extracting game files");
-    else if (strstr(line, "verifying-staged-owner-files"))
-        snprintf(out, size, "verifying installed files");
+    else if (strstr(line, "external-data=") || strstr(line, "addressables="))
+        snprintf(out, size, "checking game data");
     else if (strstr(line, "space-preflight"))
         snprintf(out, size, "checking free space");
+    else if (strstr(line, "name=verify-generated") ||
+             strstr(line, "name=fast-check"))
+        snprintf(out, size, "checking the installed files");
+    else if (strstr(line, "name=game-data"))
+        snprintf(out, size, "checking game data");
+    else if (strstr(line, "name=apk-scan"))
+        snprintf(out, size, "reading the game package");
+    else if (strstr(line, "name=layout"))
+        snprintf(out, size, "preparing folders");
     else if (strstr(line, "apk-identity"))
         snprintf(out, size, "checking the APK");
     else if (strstr(line, "validating-archive"))
         snprintf(out, size, "reading the APK");
     else if (strstr(line, "apk-check"))
         snprintf(out, size, "identifying the APK");
-    else if (strstr(line, "external-data=") || strstr(line, "addressables="))
-        snprintf(out, size, "checking game data");
     else
-        snprintf(out, size, "preparing");
+        out[0] = '\0';
 }
 
 /* Draws the first-run progress screen until the launcher stops us, the parent
@@ -192,6 +234,8 @@ static int run_splash_headless(const char *progress_path)
                 progress_path && *progress_path ? progress_path : "none");
     splash_read_progress(progress_path, line, sizeof(line));
     splash_phase(line, phase, sizeof(phase));
+    if (phase[0] == '\0')
+        snprintf(phase, sizeof(phase), "preparing");
     complete = strstr(line, "preparation=PASS") != NULL;
     if (trace) {
         fprintf(stderr, "splash=phase value=%s\n", phase);
@@ -209,9 +253,12 @@ static int run_splash(const char *progress_path)
     struct timespec started;
     struct timespec now;
     char line[512];
-    char phase[96];
+    char next_phase[96];
+    char current_phase[96] = "preparing";
     char detail[96];
     long elapsed;
+    float next_fraction;
+    float shown_fraction = 0.0f;
 
     memset(&status, 0, sizeof(status));
     if (dfu_graphics_prepare(&status, 0, 0) != 0)
@@ -231,7 +278,12 @@ static int run_splash(const char *progress_path)
 
     for (;;) {
         splash_read_progress(progress_path, line, sizeof(line));
-        splash_phase(line, phase, sizeof(phase));
+        splash_phase(line, next_phase, sizeof(next_phase));
+        if (next_phase[0] != '\0')
+            snprintf(current_phase, sizeof(current_phase), "%s", next_phase);
+        next_fraction = splash_fraction(line);
+        if (next_fraction > shown_fraction)
+            shown_fraction = next_fraction;
         clock_gettime(CLOCK_MONOTONIC, &now);
         elapsed = (long)(now.tv_sec - started.tv_sec);
         /* Moving dots prove the screen is alive even when a stage takes
@@ -239,8 +291,8 @@ static int run_splash(const char *progress_path)
         snprintf(detail, sizeof(detail), "%.*s",
                  (int)(spin % 3u) + 1, "...");
         ++spin;
-        (void)dfu_graphics_splash_frame("Daggerfall Unity", phase, detail,
-                                        splash_fraction(line));
+        (void)dfu_graphics_splash_frame("Daggerfall Unity", current_phase,
+                                        detail, shown_fraction);
         if (strstr(line, "preparation=PASS") ||
             strstr(line, "preparation=FAIL"))
             break;

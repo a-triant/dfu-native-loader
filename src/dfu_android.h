@@ -17,6 +17,8 @@ int dfu_android_is_peripheral_symbol(const char *name);
 
 dfu_native_window *dfu_android_window_from_surface(void *surface);
 void dfu_android_window_set_size(int width, int height);
+void dfu_android_guest_surface_note(int width, int height);
+int dfu_android_guest_surface_size(int *width, int *height);
 void dfu_android_display_get_size(int *width, int *height);
 int dfu_android_window_get_size(const dfu_native_window *window, int *width,
                                 int *height);
