@@ -1588,6 +1588,38 @@ static const unsigned char streaming_assets_entry_guard_runtime_v2_r36s_compact_
     0xfe, 0x4f, 0xbf, 0xa9, 0x93, 0x3e, 0x00, 0xd0,
     0x60, 0x92, 0x42, 0xf9, 0xa0, 0x00, 0x00, 0xb5,
 };
+static const unsigned char streaming_assets_entry_guard_runtime_v2_r36s_compact_astc_texture_ui327_20261206_093943_301[16] = {
+    0xfe, 0x4f, 0xbf, 0xa9, 0x93, 0x3e, 0x00, 0xd0,
+    0x60, 0x22, 0x46, 0xf9, 0xa0, 0x00, 0x00, 0xb5,
+};
+static const unsigned char streaming_assets_entry_guard_runtime_v2_r36s_compact_astc_texture_ui328_20261206_112942_683[16] = {
+    0xfe, 0x4f, 0xbf, 0xa9, 0x93, 0x3e, 0x00, 0xf0,
+    0x60, 0x5e, 0x41, 0xf9, 0xa0, 0x00, 0x00, 0xb5,
+};
+static const unsigned char streaming_assets_entry_guard_runtime_v2_r36s_compact_astc_texture_ui329_20261206_123810_137[16] = {
+    0xfe, 0x4f, 0xbf, 0xa9, 0x93, 0x3e, 0x00, 0xd0,
+    0x60, 0x8e, 0x43, 0xf9, 0xa0, 0x00, 0x00, 0xb5,
+};
+static const unsigned char streaming_assets_entry_guard_runtime_v2_r36s_compact_astc_texture_ui330_20261206_135558_941[16] = {
+    0xfe, 0x4f, 0xbf, 0xa9, 0x93, 0x3e, 0x00, 0xd0,
+    0x60, 0xee, 0x47, 0xf9, 0xa0, 0x00, 0x00, 0xb5,
+};
+static const unsigned char streaming_assets_entry_guard_runtime_v2_r36s_compact_astc_texture_ui331_20261206_143335_140[16] = {
+    0xfe, 0x4f, 0xbf, 0xa9, 0x93, 0x3e, 0x00, 0xf0,
+    0x60, 0x4e, 0x40, 0xf9, 0xa0, 0x00, 0x00, 0xb5,
+};
+static const unsigned char streaming_assets_entry_guard_runtime_v2_r36s_compact_astc_texture_ui332_20261206_160604_743[16] = {
+    0xfe, 0x4f, 0xbf, 0xa9, 0x93, 0x3e, 0x00, 0xd0,
+    0x60, 0x96, 0x43, 0xf9, 0xa0, 0x00, 0x00, 0xb5,
+};
+static const unsigned char streaming_assets_entry_guard_runtime_v2_r36s_compact_astc_texture_ui334_20261206_164417_542[16] = {
+    0xfe, 0x4f, 0xbf, 0xa9, 0x93, 0x3e, 0x00, 0xd0,
+    0x60, 0x06, 0x43, 0xf9, 0xa0, 0x00, 0x00, 0xb5,
+};
+static const unsigned char streaming_assets_entry_guard_runtime_v2_r36s_compact_astc_texture_ui335_20261206_173209_898[16] = {
+    0xfe, 0x4f, 0xbf, 0xa9, 0x93, 0x3e, 0x00, 0xd0,
+    0x60, 0x8e, 0x43, 0xf9, 0xa0, 0x00, 0x00, 0xb5,
+};
 static const unsigned char streaming_assets_entry_guard_runtime_v2_r36s_compact_astc_texture_ui277_20261122_141950_447[16] = {
     0xfe, 0x4f, 0xbf, 0xa9, 0x73, 0x3e, 0x00, 0xf0,
     0x60, 0xf6, 0x41, 0xf9, 0xa0, 0x00, 0x00, 0xb5,
@@ -2377,6 +2409,22 @@ static const unsigned char *streaming_assets_entry_guard_for_family(
         return streaming_assets_entry_guard_runtime_v2_r36s_compact_astc_texture_ui325_20261130_141836_360;
     case DFU_BUILD_FAMILY_PORTABLE_RUNTIME_V2_R36S_COMPACT_ASTC_TEXTURE_UI326_20261130_153922_964_V1_1_1_9:
         return streaming_assets_entry_guard_runtime_v2_r36s_compact_astc_texture_ui326_20261130_153922_964;
+    case DFU_BUILD_FAMILY_PORTABLE_RUNTIME_V2_R36S_COMPACT_ASTC_TEXTURE_UI327_20261206_093943_301_V1_1_1_9:
+        return streaming_assets_entry_guard_runtime_v2_r36s_compact_astc_texture_ui327_20261206_093943_301;
+    case DFU_BUILD_FAMILY_PORTABLE_RUNTIME_V2_R36S_COMPACT_ASTC_TEXTURE_UI328_20261206_112942_683_V1_1_1_9:
+        return streaming_assets_entry_guard_runtime_v2_r36s_compact_astc_texture_ui328_20261206_112942_683;
+    case DFU_BUILD_FAMILY_PORTABLE_RUNTIME_V2_R36S_COMPACT_ASTC_TEXTURE_UI329_20261206_123810_137_V1_1_1_9:
+        return streaming_assets_entry_guard_runtime_v2_r36s_compact_astc_texture_ui329_20261206_123810_137;
+    case DFU_BUILD_FAMILY_PORTABLE_RUNTIME_V2_R36S_COMPACT_ASTC_TEXTURE_UI330_20261206_135558_941_V1_1_1_9:
+        return streaming_assets_entry_guard_runtime_v2_r36s_compact_astc_texture_ui330_20261206_135558_941;
+    case DFU_BUILD_FAMILY_PORTABLE_RUNTIME_V2_R36S_COMPACT_ASTC_TEXTURE_UI331_20261206_143335_140_V1_1_1_9:
+        return streaming_assets_entry_guard_runtime_v2_r36s_compact_astc_texture_ui331_20261206_143335_140;
+    case DFU_BUILD_FAMILY_PORTABLE_RUNTIME_V2_R36S_COMPACT_ASTC_TEXTURE_UI332_20261206_160604_743_V1_1_1_9:
+        return streaming_assets_entry_guard_runtime_v2_r36s_compact_astc_texture_ui332_20261206_160604_743;
+    case DFU_BUILD_FAMILY_PORTABLE_RUNTIME_V2_R36S_COMPACT_ASTC_TEXTURE_UI334_20261206_164417_542_V1_1_1_9:
+        return streaming_assets_entry_guard_runtime_v2_r36s_compact_astc_texture_ui334_20261206_164417_542;
+    case DFU_BUILD_FAMILY_PORTABLE_RUNTIME_V2_R36S_COMPACT_ASTC_TEXTURE_UI335_20261206_173209_898_V1_1_1_9:
+        return streaming_assets_entry_guard_runtime_v2_r36s_compact_astc_texture_ui335_20261206_173209_898;
     case DFU_BUILD_FAMILY_PORTABLE_RUNTIME_V2_R36S_COMPACT_ASTC_TEXTURE_UI277_20261122_141950_447_V1_1_1_9:
         return streaming_assets_entry_guard_runtime_v2_r36s_compact_astc_texture_ui277_20261122_141950_447;
     case DFU_BUILD_FAMILY_PORTABLE_RUNTIME_V2_R36S_COMPACT_ASTC_TEXTURE_UI247_20261119_195421_482_V1_1_1_9:

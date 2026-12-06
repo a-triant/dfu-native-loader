@@ -69,6 +69,7 @@ typedef struct dfu_ui_snap {
     void *button_class;
     void *listbox_class;
     void *class_select_window_class;
+    void *class_questions_window_class;
     void *character_sheet_window_class;
     void *spellbook_window_class;
     void *spellbook_up_field;
@@ -557,6 +558,7 @@ int dfu_ui_snap_activate_current(dfu_ui_snap *state);
 
 /* Consume A while generic ListBox list mode is active. */
 int dfu_ui_snap_handle_a(dfu_ui_snap *state, int down);
+int dfu_ui_snap_owner_a_is_key(dfu_ui_snap *state);
 
 /* Preserve the qualified generic MessageBox path: an A/B edge selects the
  * exact owner Button identified by its existing Yes/No tags, while explicit

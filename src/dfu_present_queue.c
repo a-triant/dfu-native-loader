@@ -714,8 +714,10 @@ void dfu_present_queue_set_guest_size(int width, int height, int drawable_width,
         return;
     guest_width = width;
     guest_height = height;
-    /* The old target belongs to the previous resolution; drop the handles and
-     * let the next frame recreate them at the new size. */
+    /* The old target belongs to the previous resolution. Do not delete it
+     * here: it may still be the guest's cached framebuffer 0, and the
+     * resolution-change path has no guaranteed rebind before the next draw.
+     * Dropping the handles lets the next target be created safely. */
     guest_fbo = 0;
     guest_tex = 0;
     guest_depth = 0;
@@ -741,15 +743,34 @@ unsigned dfu_present_queue_map_fbo(unsigned framebuffer)
  * SDL present path when the guest resolution differs from the drawable. */
 int dfu_present_queue_blit_guest_to_default(int dst_width, int dst_height)
 {
+    GLint prev_read = 0;
+    GLint prev_draw = 0;
+    int scissor = 0;
+
     if (!guest_scaling_active() || !guest_fbo || !gl_blit_framebuffer_p ||
         !gl_bind_framebuffer_p)
         return 0;
     if (dst_width <= 0 || dst_height <= 0)
         return 0;
+    if (gl_get_integerv_p) {
+        gl_get_integerv_p(GL_READ_FRAMEBUFFER_BINDING, &prev_read);
+        gl_get_integerv_p(GL_DRAW_FRAMEBUFFER_BINDING, &prev_draw);
+    }
+    /* A guest scissor box is in guest pixels and would clip the stretch into
+     * the drawable, leaving an uncovered band on the panel. */
+    if (gl_is_enabled_p && gl_disable_p && gl_enable_p &&
+        gl_is_enabled_p(GL_SCISSOR_TEST)) {
+        scissor = 1;
+        gl_disable_p(GL_SCISSOR_TEST);
+    }
     gl_bind_framebuffer_p(GL_READ_FRAMEBUFFER, guest_fbo);
     gl_bind_framebuffer_p(GL_DRAW_FRAMEBUFFER, 0);
     gl_blit_framebuffer_p(0, 0, guest_width, guest_height, 0, 0, dst_width,
                           dst_height, GL_COLOR_BUFFER_BIT, GL_LINEAR);
+    if (scissor)
+        gl_enable_p(GL_SCISSOR_TEST);
+    gl_bind_framebuffer_p(GL_READ_FRAMEBUFFER, (GLuint)prev_read);
+    gl_bind_framebuffer_p(GL_DRAW_FRAMEBUFFER, (GLuint)prev_draw);
     return 1;
 }
 

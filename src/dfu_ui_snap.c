@@ -2242,6 +2242,71 @@ static const snap_owner_hook_profile snap_owner_hook_profiles[] = {
         snap_owner_on_gui_guard_ui326_20261130,
         snap_owner_listbox_draw_guard_ui326_20261130,
     },
+    /* UI327: OSK/OSD resolution scaling, console and character-creation
+     * text, new-game first dungeon exit wait. */
+    {
+        "d265b24134fcc7db8d4df25f11ead7b901475758",
+        UINT64_C(0x2206b18),
+        UINT64_C(0x2357e94),
+        snap_owner_on_gui_guard_ui326_20261130,
+        snap_owner_listbox_draw_guard_ui326_20261130,
+    },
+    /* Character creation text and D-pad answers: class questions, biography, reflex. */
+    {
+        "f5c95f52d4d1734ed2fef2f960befeb489ccc6df",
+        UINT64_C(0x2206c50),
+        UINT64_C(0x2358510),
+        snap_owner_on_gui_guard_ui326_20261130,
+        snap_owner_listbox_draw_guard_ui326_20261130,
+    },
+    /* Further UI text increases: biography, reflex, character sheet, spellbook. */
+    {
+        "85f7bc398b48afe8f4bdb639a974de76a761bd2b",
+        UINT64_C(0x2206cc0),
+        UINT64_C(0x2358844),
+        snap_owner_on_gui_guard_ui326_20261130,
+        snap_owner_listbox_draw_guard_ui326_20261130,
+    },
+    /* Class questions parchment raised and text reflowed to full width. */
+    {
+        "25def9b54866e914610e130b23f63261dfd8a81d",
+        UINT64_C(0x2206da0),
+        UINT64_C(0x2359260),
+        snap_owner_on_gui_guard_ui326_20261130,
+        snap_owner_listbox_draw_guard_ui326_20261130,
+    },
+    /* Class questions parchment extended into the 4:3 bottom letterbox and cursor policy. */
+    {
+        "b854b1c4e41304bb3ece617e1550fc00875f2653",
+        UINT64_C(0x2206da0),
+        UINT64_C(0x2359304),
+        snap_owner_on_gui_guard_ui326_20261130,
+        snap_owner_listbox_draw_guard_ui326_20261130,
+    },
+    /* Class questions animation watchdog, fixed answer indices and active-animation guard. */
+    {
+        "3d02a5278e35afd670104168a53b82ae933dbb8d",
+        UINT64_C(0x2206e50),
+        UINT64_C(0x2359780),
+        snap_owner_on_gui_guard_ui326_20261130,
+        snap_owner_listbox_draw_guard_ui326_20261130,
+    },
+    /* Final class description OK and scroll-state reset; class question watchdog retained. */
+    {
+        "8218ac35dca1c0b825653f9291b3665ab4a73154",
+        UINT64_C(0x2206e48),
+        UINT64_C(0x2359794),
+        snap_owner_on_gui_guard_ui326_20261130,
+        snap_owner_listbox_draw_guard_ui326_20261130,
+    },
+    /* Right-stick A key route, final Yes/No and RevealAnswer scroll. */
+    {
+        "1bd111d463000ae3635b7ed9b4fda472105d0cdf",
+        UINT64_C(0x2206e70),
+        UINT64_C(0x2359880),
+        snap_owner_on_gui_guard_ui326_20261130,
+        snap_owner_listbox_draw_guard_ui326_20261130,
+    },
     /* Buffered FAR index */
     {
         "56e382edf369c08025cef0db6e4d5379301bb795",
@@ -4101,6 +4166,9 @@ static int snap_resolve(dfu_ui_snap *state)
     state->class_select_window_class = owner->api.class_from_name(
         owner->image, "DaggerfallWorkshop.Game.UserInterfaceWindows",
         "CreateCharClassSelect");
+    state->class_questions_window_class = owner->api.class_from_name(
+        owner->image, "DaggerfallWorkshop.Game.UserInterfaceWindows",
+        "CreateCharClassQuestions");
     state->character_sheet_window_class = owner->api.class_from_name(
         owner->image, "DaggerfallWorkshop.Game.UserInterfaceWindows",
         "DaggerfallCharacterSheetWindow");
@@ -10982,6 +11050,10 @@ static void snap_pointer_free_observe_window(dfu_ui_snap *state)
                window_class == state->talk_window_class) {
         primary_field = state->talk_topic_listbox_field;
         secondary_field = state->talk_conversation_listbox_field;
+    } else if (state->class_questions_window_class &&
+               window_class == state->class_questions_window_class) {
+        /* Class questionnaire: the parchment owns a/b/c through the D-pad,
+         * so the pointer is sequestered without adopting a list row. */
     } else {
         return;
     }
@@ -11027,6 +11099,28 @@ static void snap_pointer_free_observe_window(dfu_ui_snap *state)
         state->selected_is_list_row = 1;
         snap_enter_list_mode(state);
     }
+}
+
+int dfu_ui_snap_owner_a_is_key(dfu_ui_snap *state)
+{
+    dfu_osk_ui_pointer_contract contract;
+    dfu_ui_snap_rect usable;
+    void *window = NULL;
+    void *panel = NULL;
+    int active = 0;
+
+    if (!state || !state->controller_mode || !state->owner ||
+        !state->class_questions_window_class ||
+        !state->owner->api.object_get_class ||
+        dfu_osk_is_visible(state->owner))
+        return 0;
+    if (!snap_get_navigation_contract(state, &contract) ||
+        !snap_active_window(state, &contract, &window, &panel, &usable,
+                            &active) ||
+        !active || !window)
+        return 0;
+    return state->owner->api.object_get_class(window) ==
+           state->class_questions_window_class;
 }
 
 /* A managed pointer move (a mouse event, a synthesized controller cursor, or a

@@ -1634,6 +1634,11 @@ static void dfu_osk_draw(void)
     size_t count;
     int draw_width;
     int draw_height;
+    int layout_width;
+    int layout_height;
+    int viewport_x;
+    int viewport_width;
+    int viewport_height;
     float panel_y;
     float panel_height;
     float padding;
@@ -1657,14 +1662,32 @@ static void dfu_osk_draw(void)
     draw_height = sdl_drawable_height;
     if (draw_width <= 0 || draw_height <= 0)
         return;
+    /* Keep the proven 640x480 layout as the reference.  Above that size the
+     * whole layer is scaled by height and centered, so the keys keep their
+     * shape instead of stretching across a wide panel. */
+    layout_width = draw_width;
+    layout_height = draw_height;
+    viewport_x = 0;
+    viewport_width = draw_width;
+    viewport_height = draw_height;
+    if (draw_width > 640 && draw_height > 480) {
+        float scale = (float)draw_height / 480.0f;
+        layout_width = 640;
+        layout_height = 480;
+        viewport_width = (int)(640.0f * scale + 0.5f);
+        if (viewport_width > draw_width)
+            viewport_width = draw_width;
+        viewport_x = (draw_width - viewport_width) / 2;
+        viewport_height = draw_height;
+    }
     if (!dfu_osk_take_draw_state(&draw) || !draw.snapshot.visible ||
         !dfu_visual_cursor_init_renderer() ||
         !dfu_visual_cursor_save_state(&state))
         return;
 
-    panel_y = (float)draw_height * 0.60f;
-    panel_height = (float)draw_height - panel_y;
-    padding = (float)draw_width / 320.0f;
+    panel_y = (float)layout_height * 0.60f;
+    panel_height = (float)layout_height - panel_y;
+    padding = (float)layout_width / 320.0f;
     if (padding < 2.0f)
         padding = 2.0f;
     if (padding > 6.0f)
@@ -1673,8 +1696,8 @@ static void dfu_osk_draw(void)
     grid_top = panel_y + padding + preview_height + padding;
     grid_height = panel_height - (grid_top - panel_y);
     numeric = draw.snapshot.numeric != 0;
-    key_width = numeric ? ((float)draw_width - padding * 4.0f) / 3.0f
-                        : ((float)draw_width - padding * 11.0f) / 10.0f;
+    key_width = numeric ? ((float)layout_width - padding * 4.0f) / 3.0f
+                        : ((float)layout_width - padding * 11.0f) / 10.0f;
     key_height = numeric ? (grid_height - padding * 4.0f) / 4.0f
                          : (grid_height - padding * 5.0f) / 5.0f;
     if (key_width <= 0.0f || key_height <= 0.0f) {
@@ -1682,10 +1705,11 @@ static void dfu_osk_draw(void)
         return;
     }
 
-    dfu_visual_cursor_gl.viewport(0, 0, draw_width, draw_height);
+    dfu_visual_cursor_gl.viewport(viewport_x, 0, viewport_width,
+                                  viewport_height);
     dfu_visual_cursor_gl.use_program(dfu_visual_cursor_program);
     dfu_visual_cursor_gl.uniform_2f(dfu_visual_cursor_resolution_location,
-                                    (float)draw_width, (float)draw_height);
+                                    (float)layout_width, (float)layout_height);
     dfu_visual_cursor_gl.bind_buffer(DFU_GL_ARRAY_BUFFER,
                                      dfu_visual_cursor_vbo);
     dfu_visual_cursor_gl.enable_vertex_attrib_array(
@@ -1703,13 +1727,13 @@ static void dfu_osk_draw(void)
                                     DFU_GL_TRUE);
 
     count = 0;
-    (void)dfu_osk_add_rect(&count, 0.0f, panel_y, (float)draw_width,
+    (void)dfu_osk_add_rect(&count, 0.0f, panel_y, (float)layout_width,
                            panel_height);
     dfu_visual_cursor_draw_vertices(dfu_osk_vertices, count, 0.025f, 0.035f,
                                     0.055f);
     count = 0;
     (void)dfu_osk_add_rect(&count, padding * 2.0f, panel_y + padding,
-                           (float)draw_width - padding * 4.0f,
+                           (float)layout_width - padding * 4.0f,
                            preview_height);
     dfu_visual_cursor_draw_vertices(dfu_osk_vertices, count, 0.07f, 0.08f,
                                     0.10f);
@@ -1724,7 +1748,7 @@ static void dfu_osk_draw(void)
          ++key) {
         if (key == selected_key)
             continue;
-        if (dfu_osk_key_rect(key, numeric, (float)draw_width, panel_y, padding,
+        if (dfu_osk_key_rect(key, numeric, (float)layout_width, panel_y, padding,
                              preview_height, key_width, key_height, &x, &y,
                              &key_w))
             (void)dfu_osk_add_rect(&count, x, y, key_w, key_height);
@@ -1732,7 +1756,7 @@ static void dfu_osk_draw(void)
     dfu_visual_cursor_draw_vertices(dfu_osk_vertices, count, 0.10f, 0.13f,
                                     0.18f);
     count = 0;
-    if (dfu_osk_key_rect(selected_key, numeric, (float)draw_width, panel_y,
+    if (dfu_osk_key_rect(selected_key, numeric, (float)layout_width, panel_y,
                          padding, preview_height, key_width, key_height, &x, &y,
                          &key_w))
         (void)dfu_osk_add_rect(&count, x, y, key_w, key_height);
@@ -1742,7 +1766,7 @@ static void dfu_osk_draw(void)
     count = 0;
     dfu_osk_draw_preview(&count, &draw.snapshot, padding * 2.0f,
                          panel_y + padding,
-                         (float)draw_width - padding * 4.0f, preview_height);
+                         (float)layout_width - padding * 4.0f, preview_height);
     if (numeric) {
         for (unsigned numeric_index = 0; numeric_index < 9u;
              ++numeric_index) {
@@ -1750,7 +1774,7 @@ static void dfu_osk_draw(void)
             label[1] = '\0';
             if (dfu_osk_key_rect(
                     DFU_OSK_NUMERIC_KEY_BASE + numeric_index, numeric,
-                    (float)draw_width, panel_y, padding, preview_height,
+                    (float)layout_width, panel_y, padding, preview_height,
                     key_width, key_height, &x, &y, &key_w))
                 dfu_osk_draw_text(&count, label, 1, x, y, key_w, key_height,
                                   2.2f);
@@ -1764,7 +1788,7 @@ static void dfu_osk_draw(void)
 
                 if (dfu_osk_key_rect(
                         DFU_OSK_NUMERIC_KEY_BASE + 9u + special, numeric,
-                        (float)draw_width, panel_y, padding, preview_height,
+                        (float)layout_width, panel_y, padding, preview_height,
                         key_width, key_height, &x, &y, &key_w))
                     dfu_osk_draw_text(&count, text, strlen(text), x, y,
                                       key_w, key_height,
@@ -1777,7 +1801,7 @@ static void dfu_osk_draw(void)
              ++key) {
             label[0] = draw.character[key];
             label[1] = '\0';
-            if (dfu_osk_key_rect(key, numeric, (float)draw_width, panel_y,
+            if (dfu_osk_key_rect(key, numeric, (float)layout_width, panel_y,
                                  padding, preview_height, key_width, key_height,
                                  &x, &y, &key_w))
                 dfu_osk_draw_text(&count, label, 1, x, y, key_w, key_height,
@@ -1792,7 +1816,7 @@ static void dfu_osk_draw(void)
                 if (special == 0 && draw.snapshot.shifted)
                     text = "SHIFT";
                 if (dfu_osk_key_rect(40u + special, numeric,
-                                     (float)draw_width, panel_y, padding,
+                                     (float)layout_width, panel_y, padding,
                                      preview_height, key_width, key_height, &x,
                                      &y, &key_w))
                     dfu_osk_draw_text(&count, text, strlen(text), x, y,
@@ -1919,16 +1943,18 @@ int dfu_graphics_splash_frame(const char *title, const char *phase,
 }
 
 static int dfu_performance_osd_begin_renderer(
-    int draw_width, int draw_height, dfu_visual_cursor_gl_state *state)
+    int layout_width, int layout_height, int viewport_width,
+    int viewport_height, dfu_visual_cursor_gl_state *state)
 {
-    if (!state || draw_width <= 0 || draw_height <= 0 ||
+    if (!state || layout_width <= 0 || layout_height <= 0 ||
+        viewport_width <= 0 || viewport_height <= 0 ||
         !dfu_visual_cursor_init_renderer() ||
         !dfu_visual_cursor_save_state(state))
         return 0;
-    dfu_visual_cursor_gl.viewport(0, 0, draw_width, draw_height);
+    dfu_visual_cursor_gl.viewport(0, 0, viewport_width, viewport_height);
     dfu_visual_cursor_gl.use_program(dfu_visual_cursor_program);
     dfu_visual_cursor_gl.uniform_2f(dfu_visual_cursor_resolution_location,
-                                    (float)draw_width, (float)draw_height);
+                                    (float)layout_width, (float)layout_height);
     dfu_visual_cursor_gl.bind_buffer(DFU_GL_ARRAY_BUFFER,
                                      dfu_visual_cursor_vbo);
     dfu_visual_cursor_gl.enable_vertex_attrib_array(
@@ -2126,6 +2152,7 @@ static void dfu_controller_settings_draw(void)
         return;
     }
     if (!dfu_performance_osd_begin_renderer(draw_width, draw_height,
+                                            draw_width, draw_height,
                                             &gl_state)) {
         dfu_setup_gate_diag_draw(
             dfu_input_setup_options_active, modal_open,
@@ -2456,6 +2483,7 @@ static void dfu_performance_osd_draw_overview(
     float gap = 8.0f;
     float render_y;
     float render_height;
+    float render_scale;
     float values_a[DFU_PERFORMANCE_OSD_OVERVIEW_POINTS];
     float values_b[DFU_PERFORMANCE_OSD_OVERVIEW_POINTS];
     float values_c[DFU_PERFORMANCE_OSD_OVERVIEW_POINTS];
@@ -2480,6 +2508,15 @@ static void dfu_performance_osd_draw_overview(
     panel_width = ((float)layout->plot_panel_width - gap * 3.0f) * 0.5f;
     panel_top = (float)layout->plot_panel_y + gap;
     panel_height = 127.0f;
+    {
+        /* Fit the two overview rows plus the render strip into the plot
+         * area.  At 480x360 the fixed 127-unit cells used to push the strip
+         * below the panel and the whole page drew nothing. */
+        float max_panel = (inner_bottom - panel_top - gap * 3.0f - 32.0f) *
+                          0.5f;
+        if (panel_height > max_panel)
+            panel_height = max_panel;
+    }
     panel_x[0] = inner_left;
     panel_x[1] = inner_left + panel_width + gap;
     panel_y[0] = panel_top;
@@ -2488,6 +2525,11 @@ static void dfu_performance_osd_draw_overview(
     render_height = inner_bottom - render_y;
     if (panel_width <= 24.0f || panel_height <= 64.0f || render_height <= 32.0f)
         return;
+    /* The render strip was authored for a 600-unit row. On a 480x360
+     * drawable the last field would otherwise sit past the right edge. */
+    render_scale = ((float)layout->plot_panel_width - gap * 2.0f) / 600.0f;
+    if (render_scale > 1.0f)
+        render_scale = 1.0f;
 
     if (snapshot->metrics.frame_ms > 0.0)
         (void)snprintf(value, sizeof(value), "NOW %.0f ms",
@@ -2711,20 +2753,20 @@ static void dfu_performance_osd_draw_overview(
     dfu_visual_cursor_draw_vertices_alpha(dfu_osk_vertices, vertex_count,
                                           0.008f, 0.014f, 0.028f, 0.36f);
     dfu_performance_osd_draw_label(
-        "RENDER", inner_left + 8.0f, render_y + 5.0f, 72.0f, 20.0f, 1.08f,
-        1.0f, 1.0f, 1.0f);
+        "RENDER", inner_left + 8.0f * render_scale, render_y + 5.0f,
+        72.0f * render_scale, 20.0f, 1.08f, 1.0f, 1.0f, 1.0f);
     dfu_performance_osd_draw_label(
-        draw_text, inner_left + 82.0f, render_y + 5.0f, 100.0f, 20.0f, 1.02f,
-        0.30f, 0.66f, 1.0f);
+        draw_text, inner_left + 82.0f * render_scale, render_y + 5.0f,
+        100.0f * render_scale, 20.0f, 1.02f, 0.30f, 0.66f, 1.0f);
     dfu_performance_osd_draw_label(
-        triangle_text, inner_left + 184.0f, render_y + 5.0f, 100.0f, 20.0f,
-        1.02f, 1.0f, 0.62f, 0.22f);
+        triangle_text, inner_left + 184.0f * render_scale, render_y + 5.0f,
+        100.0f * render_scale, 20.0f, 1.02f, 1.0f, 0.62f, 0.22f);
     dfu_performance_osd_draw_label(
-        gpu_text, inner_left + 286.0f, render_y + 5.0f, 140.0f, 20.0f, 1.02f,
-        0.34f, 0.92f, 0.63f);
+        gpu_text, inner_left + 286.0f * render_scale, render_y + 5.0f,
+        140.0f * render_scale, 20.0f, 1.02f, 0.34f, 0.92f, 0.63f);
     dfu_performance_osd_draw_label(
-        swap_text, inner_left + 428.0f, render_y + 5.0f, 172.0f, 20.0f,
-        1.02f, 0.82f, 0.90f, 0.98f);
+        swap_text, inner_left + 428.0f * render_scale, render_y + 5.0f,
+        172.0f * render_scale, 20.0f, 1.02f, 0.82f, 0.90f, 0.98f);
 }
 
 static void dfu_performance_osd_draw_graph(
@@ -3277,6 +3319,8 @@ static void dfu_performance_osd_draw(void)
     uint64_t end_ns;
     int draw_width;
     int draw_height;
+    int layout_width;
+    int layout_height;
 
     if (!dfu_performance_osd_is_visible(&dfu_input_performance))
         return;
@@ -3290,7 +3334,20 @@ static void dfu_performance_osd_draw(void)
     }
     draw_width = sdl_drawable_width;
     draw_height = sdl_drawable_height;
-    if (!dfu_performance_osd_begin_renderer(draw_width, draw_height, &state)) {
+    /* The OSD keeps the proven 480-line layout and is stretched uniformly.
+     * At 16:9 the virtual width follows the real aspect ratio, so the graph
+     * still fills the screen while every label and line grows together. */
+    layout_width = draw_width;
+    layout_height = draw_height;
+    if (draw_width > 640 && draw_height > 480) {
+        layout_height = 480;
+        layout_width = (int)((float)draw_width * 480.0f /
+                                 (float)draw_height + 0.5f);
+        if (layout_width < 1)
+            layout_width = 1;
+    }
+    if (!dfu_performance_osd_begin_renderer(layout_width, layout_height,
+                                            draw_width, draw_height, &state)) {
         end_ns = dfu_graphics_monotonic_nanos();
         dfu_performance_osd_note_draw_cost(
             &dfu_input_performance,
@@ -3300,10 +3357,11 @@ static void dfu_performance_osd_draw(void)
     if (snapshot.screen >= DFU_PERFORMANCE_OSD_SCREEN_FRAME_TIME &&
         snapshot.screen < DFU_PERFORMANCE_OSD_SCREEN_COUNT) {
         dfu_performance_osd_get_graph_view(&dfu_input_performance, &graph);
-        dfu_performance_osd_draw_graph(&snapshot, &graph, draw_width,
-                                       draw_height);
+        dfu_performance_osd_draw_graph(&snapshot, &graph, layout_width,
+                                       layout_height);
     } else {
-        dfu_performance_osd_draw_text_panel(&snapshot, draw_width, draw_height);
+        dfu_performance_osd_draw_text_panel(&snapshot, layout_width,
+                                            layout_height);
     }
     dfu_visual_cursor_restore_state(&state);
     end_ns = dfu_graphics_monotonic_nanos();
@@ -6039,6 +6097,18 @@ static void dfu_input_set_button_direct(int button, int down)
     if (!dfu_input_contract_set_button(&dfu_input_state,
                                       (unsigned)button, down))
         return;
+    /* The class questionnaire is a key-only D-pad surface.  Once the
+     * controller cursor is armed, the generic A pointer activation would
+     * replace JoystickButton0 with a click at a frozen point and the
+     * a/b/c confirm would go silent.  Keep the key edge for this window
+     * unless the left stick actually owns the pointer. */
+    if (button == DFU_INPUT_BUTTON_A && !dfu_input_pointer_mode &&
+        dfu_ui_snap_owner_a_is_key(&dfu_input_ui_snap)) {
+        dfu_input_inject_key(button, down != 0);
+        dfu_ui_snap_note_button_state(&dfu_input_ui_snap,
+                                      (unsigned)button, down);
+        return;
+    }
     if (button == DFU_INPUT_BUTTON_A) {
         if (down) {
             pointer_context = dfu_input_pointer_activation_context(
@@ -7543,6 +7613,18 @@ static int dfu_input_poll(void)
         }
         dfu_input_poll_console_scroll_axis();
         dfu_input_suppress_for_osk();
+        /* The modal branch returns before the normal FN poll. Without this
+         * sample the POLL source stays at its last held value for the whole
+         * console session, so FN appears stuck and Up/Down are claimed as
+         * console-history buttons instead of reaching the OSK. */
+        if (sdl_input_controller && sdl_game_controller_get_button_pointer) {
+            int fn_down = sdl_game_controller_get_button_pointer(
+                              sdl_input_controller,
+                              (int)DFU_INPUT_SDL_CONTROLLER_FN) != 0;
+
+            (void)dfu_fn_service_handle_fn_source(
+                &dfu_input_fn_service, DFU_FN_SERVICE_SOURCE_POLL, fn_down);
+        }
         return 0;
     }
     /* One-shot measurement a few seconds in: the screen the game believes it
@@ -9379,6 +9461,7 @@ static EGLBoolean dfu_egl_swap_buffers_locked(EGLDisplay value,
     uint64_t swap_entry_ns = dfu_graphics_monotonic_nanos();
     uint64_t host_swap_call_ns;
     int context_handoff = 0;
+    int overlays_composed = 0;
 
     if (!sdl_facade_active) {
         egl_swap_buffers_fn function =
@@ -9471,6 +9554,24 @@ static EGLBoolean dfu_egl_swap_buffers_locked(EGLDisplay value,
     dfu_present_state_report();
     dfu_perf_observatory_guest_frame_end();
     dfu_performance_osd_note_render_counters();
+
+    /* Resolve the guest frame into the window back buffer before the
+     * overlays.  The scaled present blit covers the whole drawable, so
+     * drawing the overlays first erased them whenever the guest rendered
+     * below the panel size.  The lab present queue keeps its own slot
+     * composition and is left on the original order. */
+    {
+        int guest_width = 0;
+        int guest_height = 0;
+
+        if (dfu_input_guest_size(&guest_width, &guest_height))
+            dfu_present_queue_set_guest_size(guest_width, guest_height,
+                                             sdl_drawable_width,
+                                             sdl_drawable_height);
+        if (!dfu_present_queue_active())
+            overlays_composed = dfu_present_queue_blit_guest_to_default(
+                sdl_drawable_width, sdl_drawable_height);
+    }
 #if defined(DFU_NATIVE_CONTROLLER_SETTINGS_IN_RUNTIME)
     if (dfu_controller_settings_is_open(&dfu_input_controller_settings) ||
         dfu_input_setup_options_active) {
@@ -9500,16 +9601,10 @@ static EGLBoolean dfu_egl_swap_buffers_locked(EGLDisplay value,
     host_swap_call_ns = dfu_graphics_monotonic_nanos();
     dfu_frame_timing_scope host_swap_timing;
     dfu_frame_timing_begin(&host_swap_timing, DFU_FRAME_TIMING_SDL_SWAP);
-    {
-        int guest_width = 0;
-        int guest_height = 0;
-
-        if (dfu_input_guest_size(&guest_width, &guest_height))
-            dfu_present_queue_set_guest_size(guest_width, guest_height,
-                                             sdl_drawable_width,
-                                             sdl_drawable_height);
-    }
-    if (!dfu_present_queue_active() || dfu_present_queue_submit(NULL) != 0) {
+    if (overlays_composed) {
+        dfu_sdl_gl_swap_window(sdl_window);
+    } else if (!dfu_present_queue_active() ||
+               dfu_present_queue_submit(NULL) != 0) {
         (void)dfu_present_queue_blit_guest_to_default(sdl_drawable_width,
                                                       sdl_drawable_height);
         dfu_sdl_gl_swap_window(sdl_window);
