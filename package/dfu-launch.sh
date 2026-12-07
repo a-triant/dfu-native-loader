@@ -1049,7 +1049,7 @@ dfu_amberelec_zram_arm_swappiness()
 dfu_amberelec_zram_start()
 {
     local memtotal=0 max_memtotal=1572864 candidate= attempt=0
-    local zram_priority= other_priority=
+    local zram_priority= other_priority= zram_device= zram_used=
 
     grep -qi 'amberelec' /etc/os-release 2>/dev/null || return 0
     [ "${DFU_AMBERELEC_ZRAM:-1}" = 1 ] || {
@@ -1074,7 +1074,11 @@ dfu_amberelec_zram_start()
         return 0
     fi
     if grep -q '^/dev/zram' /proc/swaps 2>/dev/null; then
+        zram_device=$(awk '$1 ~ /^\/dev\/zram/ {print $1; exit}' \
+            /proc/swaps 2>/dev/null)
         zram_priority=$(awk '$1 ~ /^\/dev\/zram/ {print $5; exit}' \
+            /proc/swaps 2>/dev/null)
+        zram_used=$(awk '$1 ~ /^\/dev\/zram/ {print $4; exit}' \
             /proc/swaps 2>/dev/null)
         other_priority=$(awk '
             $1 != "Filename" && $1 !~ /^\/dev\/zram/ && NF >= 5 {
@@ -1085,13 +1089,37 @@ dfu_amberelec_zram_start()
         case "$zram_priority" in
             ''|*[!0-9-]*) zram_priority=-1 ;;
         esac
-        printf 'memory-policy=amberelec-zram=reuse reason=already-active priority=%s other-priority=%s\n' \
-            "$zram_priority" "${other_priority:-none}"
+        case "$zram_used" in
+            ''|*[!0-9]*) zram_used=-1 ;;
+        esac
+        printf 'memory-policy=amberelec-zram=reuse reason=already-active device=%s priority=%s other-priority=%s used-kb=%s\n' \
+            "${zram_device:-none}" "$zram_priority" "${other_priority:-none}" "$zram_used"
         if [ -z "$other_priority" ] ||
            [ "$zram_priority" -gt "$other_priority" ]; then
             dfu_amberelec_zram_arm_swappiness || true
+        elif [ "$zram_used" -eq 0 ] && [ -n "$zram_device" ]; then
+            if command -v swapoff >/dev/null 2>&1 &&
+               command -v swapon >/dev/null 2>&1 &&
+               swapoff "$zram_device" 2>/dev/null; then
+                if swapon -p 20000 "$zram_device" 2>/dev/null &&
+                   awk -v dev="$zram_device" '
+                       $1 == dev && $5 == 20000 { found = 1 }
+                       END { exit(found ? 0 : 1) }
+                   ' /proc/swaps 2>/dev/null; then
+                    printf 'memory-policy=amberelec-zram=reprioritized device=%s old-priority=%s new-priority=20000 used-kb=0\n' \
+                        "$zram_device" "$zram_priority"
+                    dfu_amberelec_zram_arm_swappiness || true
+                else
+                    printf 'memory-policy=amberelec-zram=reprioritize-failed device=%s stage=swapon\n' \
+                        "$zram_device"
+                fi
+            else
+                printf 'memory-policy=amberelec-zram=reprioritize-failed device=%s stage=swapoff\n' \
+                    "$zram_device"
+            fi
         else
-            printf 'memory-policy=amberelec-zram=reuse-skip reason=priority swappiness=unchanged\n'
+            printf 'memory-policy=amberelec-zram=reuse-skip reason=priority used-kb=%s swappiness=unchanged\n' \
+                "$zram_used"
         fi
         return 0
     fi
