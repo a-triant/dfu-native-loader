@@ -1,0 +1,83 @@
+1 GB devices require 768 MB ZRAM. On AmberELEC the port sets this up itself;
+on other firmware configure it in the system. 2 GB devices do not need it.
+
+Game Information
+Title: Daggerfall Unity
+URL: https://github.com/Interkarma/daggerfall-unity
+Game data: The Elder Scrolls II: Daggerfall (free on Steam)
+URL: https://store.steampowered.com/app/1812390/The_Elder_Scrolls_II_Daggerfall/
+
+Instructions:
+Download The Elder Scrolls II: Daggerfall free from Steam, install it, and
+copy its ARENA2 folder into ports/daggerfallunity/gamedata/ before launching.
+The port extracts its own engine payload from the bundled APK on first launch.
+
+Before playing (once, recommended):
+The Setup Wizard opens on launch. Press "Optimization" next to Play there,
+then choose "Prepare all (textures, Array, FAR)". It takes about 2 hours.
+It cooks the textures into ASTC packs and Texture2DArray pages, then builds
+the FAR far-distance proxies. That lowers texture RAM and cuts draw calls in
+cities and outdoors, and a complete run turns the three options on. Later
+launches reuse the result, so it is a one-time job. The game runs without it,
+but without these memory and draw-call savings.
+
+| Button | Action |
+|--|--|
+| A | Activate |
+| B | Cast spell |
+| X | Ready weapon (draw or sheathe) |
+| Y | Jump |
+| R2 | Swing weapon |
+| Start | Pause |
+| Select | Rest |
+| L3 | Crouch |
+| R3 | Transport |
+| L1 | AutoRun |
+| R1 | Switch hand |
+| D-pad Up | Character sheet |
+| D-pad Down | Status |
+| D-pad Left | Automap |
+| D-pad Right | Travel map |
+| L2 | Gameplay modifier, combinations below |
+
+L2 combinations:
+
+| Button | Action |
+|--|--|
+| L2 + A | Recast spell |
+| L2 + B | Use magic item |
+| L2 + X | Notebook |
+| L2 + Y | Inventory |
+| L2 + L1 | Run |
+| L2 + R1 | Logbook |
+| L2 + L3 | Sneak |
+| L2 + Start | QuickSave |
+| L2 + Select | QuickLoad |
+| L2 + D-pad Up | Grab mode |
+| L2 + D-pad Down | Steal mode |
+| L2 + D-pad Left | Info mode |
+| L2 + D-pad Right | Talk mode |
+
+FN(R36S) service buttons:
+
+| Button | Action |
+|--|--|
+| FN + X | Performance OSD on/off |
+| FN + Y | Daggerfall Unity console |
+| FN + Select | In-game Optimization Manager |
+
+CFW Tests:
+[ ] AmberELEC
+[x] dArkOS
+[ ] MuOS
+ROCKNIX
+-> [ ] Libmali
+-> [ ] Panfrost
+-> [ ] Adreno (Optional)
+[ ] Knulli
+
+Resolutions:
+[ ] 480x320 (Optional)
+[x] 640x480
+[ ] 720x720 (RGB30) (Optional)
+[ ] Higher resolutions (e.g., 1280)

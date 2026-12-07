@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (c) 2026 Daggerfall Unity Linux handheld / PortMaster port
+"""Batch filesystem helpers for firmware whose BusyBox lacks find -printf.
+
+Used only on the portable path: when GNU find is available the launcher keeps
+using it. Every subcommand prints the same text the shell fallbacks produced,
+so the caller cannot tell which engine ran.
+
+  files ROOT            relative paths of regular files
+  stats ROOT            relative path, size, mtime
+  types DIR             one level: "<kind> <name>"
+  sum ROOT [EXCLUDE]    total bytes of regular files
+  hash ROOT             relative path and sha256, one line per file
+  members APK           archive member names
+  syms ROOT             number of symbolic links under ROOT
+"""
+
+import hashlib
+import os
+import stat
+import sys
+from fnmatch import fnmatch
+
+
+def rel_files(root):
+    root = root.rstrip("/") or "/"
+    for base, _dirs, names in os.walk(root):
+        for name in names:
+            path = os.path.join(base, name)
+            try:
+                st = os.lstat(path)
+            except OSError:
+                continue
+            if not stat.S_ISREG(st.st_mode):
+                continue
+            yield os.path.relpath(path, root), path, st
+
+
+def kind_of(mode):
+    if stat.S_ISLNK(mode):
+        return "l"
+    if stat.S_ISDIR(mode):
+        return "d"
+    if stat.S_ISREG(mode):
+        return "f"
+    if stat.S_ISFIFO(mode):
+        return "p"
+    if stat.S_ISSOCK(mode):
+        return "s"
+    if stat.S_ISBLK(mode):
+        return "b"
+    if stat.S_ISCHR(mode):
+        return "c"
+    return "f"
+
+
+def sha256_of(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def main(argv):
+    if len(argv) < 3:
+        return 2
+    cmd, target = argv[1], argv[2]
+
+    if cmd == "files":
+        out = []
+        for rel, _path, _st in rel_files(target):
+            out.append(rel)
+        out.sort()
+        sys.stdout.write("\n".join(out) + ("\n" if out else ""))
+        return 0
+
+    if cmd == "stats":
+        out = []
+        for rel, _path, st in rel_files(target):
+            out.append("%s\t%d\t%d" % (rel, st.st_size, int(st.st_mtime)))
+        out.sort()
+        sys.stdout.write("\n".join(out) + ("\n" if out else ""))
+        return 0
+
+    if cmd == "types":
+        out = []
+        try:
+            entries = os.listdir(target)
+        except OSError:
+            return 1
+        for name in entries:
+            path = os.path.join(target, name)
+            try:
+                st = os.lstat(path)
+            except OSError:
+                continue
+            out.append("%s %s" % (kind_of(st.st_mode), name))
+        out.sort()
+        sys.stdout.write("\n".join(out) + ("\n" if out else ""))
+        return 0
+
+    if cmd == "sum":
+        exclude = argv[3] if len(argv) > 3 else ""
+        total = 0
+        for rel, _path, st in rel_files(target):
+            if exclude and fnmatch(os.path.basename(rel), exclude):
+                continue
+            total += st.st_size
+        print(total)
+        return 0
+
+    if cmd == "hash":
+        out = []
+        for rel, path, _st in rel_files(target):
+            try:
+                out.append("%s\t%s" % (rel, sha256_of(path)))
+            except OSError:
+                return 1
+        out.sort()
+        sys.stdout.write("\n".join(out) + ("\n" if out else ""))
+        return 0
+
+    if cmd == "members":
+        import zipfile
+        try:
+            with zipfile.ZipFile(target) as archive:
+                names = archive.namelist()
+        except (OSError, zipfile.BadZipFile):
+            return 1
+        sys.stdout.write("\n".join(names) + ("\n" if names else ""))
+        return 0
+
+    if cmd == "syms":
+        count = 0
+        for base, dirs, names in os.walk(target):
+            for name in dirs + names:
+                if os.path.islink(os.path.join(base, name)):
+                    count += 1
+        print(count)
+        return 0
+
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

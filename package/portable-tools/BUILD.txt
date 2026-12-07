@@ -1,0 +1,54 @@
+portable-tools
+==============
+
+Small AArch64 helpers the port uses to prepare the payload. They are put on
+PATH by dfu-launch.sh for the preparation only, and only after a smoke test
+shows they start on this system; otherwise the firmware's own tools are used and
+nothing else changes. When they do run, preparation takes one code path on every
+firmware.
+
+find
+    GNU findutils 4.9.0, unmodified source. Used for `-printf`.
+stat
+    Local minimal implementation of `stat -c` (stat.c). Supports the fields the
+    preparation script asks for: %s %Y %d %a %n.
+dfu-verify
+    Python 3 helper that walks trees and hashes files in one process. Used only
+    when neither `find -printf` nor a fast `stat -c` batch is available.
+
+Build (aarch64-linux-gnu, sysroot glibc 2.28)
+---------------------------------------------
+
+stat:
+
+    aarch64-linux-gnu-gcc --sysroot=$SYSROOT \
+        -B$SYSROOT/usr/aarch64-linux-gnu/lib \
+        -L$SYSROOT/usr/aarch64-linux-gnu/lib \
+        -O2 -Wall -o stat stat.c
+
+find, from the pristine findutils-4.9.0 tarball:
+
+    aarch64-linux-gnu-gcc -c isoc23-shim.S -o isoc23.o
+    CC=aarch64-linux-gnu-gcc \
+    CFLAGS="--sysroot=$SYSROOT -B$LIB -O2 -pipe" \
+    CPPFLAGS="--sysroot=$SYSROOT" \
+    LDFLAGS="--sysroot=$SYSROOT -B$LIB -L$LIB -Wl,-rpath-link,$LIB" \
+    LIBS=/path/to/isoc23.o \
+    ./configure --host=aarch64-linux-gnu --disable-nls --without-selinux
+    make -j$(nproc)
+
+Both binaries are stripped. The resulting maximum required symbol version is
+GLIBC 2.26, so they run on every firmware this port targets. Both are
+dynamically linked against the system libc, so no part of glibc is bundled.
+
+Licensing
+---------
+
+`find` is an unmodified build of GNU findutils 4.9.0, GPL-3.0-or-later. The
+pristine upstream source tarball is shipped beside these binaries in
+`licenses/findutils-4.9.0.tar.xz`, together with this directory's `stat.c` and
+`isoc23-shim.S`, which are all the source needed to rebuild the exact binaries
+above. The full license text is in `licenses/LICENSE.GPL-3.0.txt`.
+
+`stat`, `dfu-verify` and `isoc23-shim.S` are written for this port and are
+licensed GPL-3.0-or-later as well; see `licenses/LICENSE.portable-tools.txt`.

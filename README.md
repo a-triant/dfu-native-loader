@@ -50,6 +50,26 @@ aarch64-linux-gnu-g++ -O2 -std=c++14 -fPIC -shared -pthread \
     -Wl,-soname,libdfuastc.so -Wl,-z,relro,-z,now -o libdfuastc.so
 ```
 
+## Build the PortMaster package
+
+The runtime package is assembled from the loader build, the launcher, the
+vendored `libdfuastc.so`, and an APK:
+
+```bash
+DFU_AARCH64_SYSROOT=/path/to/buster-sysroot ./build_aarch64_portmaster.sh
+DFU_AARCH64_SYSROOT=/path/to/buster-sysroot \
+DFU_DIST_APK=/path/to/R36S_Compact_DeviceGenerated_Release_ARM64_GLES3.apk \
+scripts/build_r36s_distribution.sh
+```
+
+The output is `dist/daggerfallunity.zip`.
+
+`libdfuastc.so` is vendored because it must be built with the pinned buster
+g++-8 toolchain; its source is in `astc-plugin/` and `astcenc/`, and
+`astc-plugin/CMakeLists.txt` builds it with a compatible toolchain. `find` is
+the unmodified findutils 4.9.0 binary; its source tarball is in `LICENSES/`.
+`stat` is built from `package/portable-tools/stat.c` during packaging.
+
 ## Runtime contract
 
 The loader executes the original Android ARM64 machine code directly. It is

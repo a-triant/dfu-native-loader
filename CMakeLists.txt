@@ -300,3 +300,45 @@ target_compile_options(dfu-graphics-runtime-probe PRIVATE -Wall -Wextra)
 target_link_libraries(dfu-graphics-runtime-probe PRIVATE dfu_adapters dfu_jni)
 target_link_options(dfu-graphics-runtime-probe PRIVATE
     -pie -Wl,-z,relro,-z,now,-z,noexecstack)
+
+# The pacing release gate is part of the loader build contract, not an optional
+# test suite.  Only the three gate tests and their host qualifier are shipped.
+enable_testing()
+find_program(DFU_PACING_PYTHON_EXECUTABLE NAMES python3)
+if(NOT DFU_PACING_PYTHON_EXECUTABLE)
+    message(FATAL_ERROR "Python 3 is required for the mandatory native pacing release gate")
+endif()
+add_executable(test-dfu-frame-pacing tests/test_dfu_frame_pacing.c src/dfu_frame_loop.c)
+target_include_directories(test-dfu-frame-pacing PRIVATE src)
+target_compile_definitions(test-dfu-frame-pacing PRIVATE
+    clock_gettime=dfu_test_clock_gettime clock_nanosleep=dfu_test_clock_nanosleep)
+target_compile_options(test-dfu-frame-pacing PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+target_link_libraries(test-dfu-frame-pacing PRIVATE dfu_frame_loop)
+add_test(NAME dfu_frame_pacing_deterministic COMMAND ${DFU_PACING_PYTHON_EXECUTABLE}
+    "${CMAKE_SOURCE_DIR}/tests/test_dfu_frame_pacing.py" "$<TARGET_FILE:test-dfu-frame-pacing>")
+add_executable(test-dfu-runtime-pacing tests/test_dfu_runtime_pacing.c)
+target_include_directories(test-dfu-runtime-pacing PRIVATE src src/loader/nxloader/include)
+target_compile_options(test-dfu-runtime-pacing PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+target_link_libraries(test-dfu-runtime-pacing PRIVATE dfu_runtime dfu_adapters
+    dfu_loader dfu_guest_handles dfu_unity_resolver dfu_jni nxloader)
+add_test(NAME dfu_runtime_pacing_default COMMAND ${DFU_PACING_PYTHON_EXECUTABLE}
+    "${CMAKE_SOURCE_DIR}/tests/test_dfu_runtime_pacing.py" "$<TARGET_FILE:test-dfu-runtime-pacing>")
+add_test(NAME dfu_pacing_release_contract COMMAND ${DFU_PACING_PYTHON_EXECUTABLE}
+    "${CMAKE_SOURCE_DIR}/tests/test_dfu_pacing_release_contract.py")
+set_tests_properties(dfu_frame_pacing_deterministic dfu_runtime_pacing_default
+    dfu_pacing_release_contract PROPERTIES LABELS native-pacing-release TIMEOUT 30)
+if(CMAKE_CROSSCOMPILING)
+    add_custom_target(dfu-pacing-release-gate
+        COMMAND ${DFU_PACING_PYTHON_EXECUTABLE}
+            "${CMAKE_SOURCE_DIR}/scripts/qualify_native_pacing.py"
+            --build-dir "${CMAKE_BINARY_DIR}/pacing-host-gate" --host-subbuild
+        VERBATIM USES_TERMINAL)
+else()
+    add_custom_target(dfu-pacing-release-gate
+        COMMAND ${DFU_PACING_PYTHON_EXECUTABLE}
+            "${CMAKE_SOURCE_DIR}/scripts/qualify_native_pacing.py"
+            --build-dir "${CMAKE_BINARY_DIR}"
+        DEPENDS test-dfu-frame-pacing test-dfu-runtime-pacing
+        VERBATIM USES_TERMINAL)
+endif()
+add_dependencies(dfu-native-loader dfu-pacing-release-gate)
