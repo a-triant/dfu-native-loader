@@ -130,6 +130,26 @@ void dfu_android_window_set_size(int width, int height)
     pthread_mutex_unlock(&android_lock);
 }
 
+/* The guest owns the screen size once it has declared one.  A drawable
+ * refresh must not overwrite the display metrics with the panel size: the
+ * managed UI lays out against the metrics while the presenter scales the
+ * guest buffer into the drawable.  Before the first declaration, the
+ * drawable is the only size known and seeds the metrics. */
+void dfu_android_drawable_size_refresh(int width, int height)
+{
+    /* One acquisition closes the check-then-write race: a guest geometry
+     * declaration between the two locks would otherwise be overwritten by
+     * the panel size and never repaired. */
+    pthread_mutex_lock(&android_lock);
+    if (!guest_surface_valid) {
+        if (width > 0 && width <= 16384)
+            default_width = width;
+        if (height > 0 && height <= 16384)
+            default_height = height;
+    }
+    pthread_mutex_unlock(&android_lock);
+}
+
 void dfu_android_display_get_size(int *width, int *height)
 {
     int current_width;

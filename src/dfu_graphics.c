@@ -10799,7 +10799,10 @@ static int dfu_graphics_refresh_drawable_size(void)
         return 0;
     __atomic_add_fetch(&sdl_drawable_resize_events, 1u, __ATOMIC_RELAXED);
     dfu_input_update_pointer_geometry();
-    dfu_android_window_set_size(sdl_drawable_width, sdl_drawable_height);
+    /* The guest's declared buffer size is the screen Unity lays out
+     * against.  A later drawable refresh must not replace it with the
+     * panel size, or the managed UI is clipped by the guest FBO. */
+    dfu_android_drawable_size_refresh(sdl_drawable_width, sdl_drawable_height);
     (void)snprintf(detail, sizeof(detail),
                    "drawable-refresh=window=%dx%d drawable=%dx%d",
                    sdl_window_width, sdl_window_height, sdl_drawable_width,
