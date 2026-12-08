@@ -1633,11 +1633,25 @@ dfu_fast_stamp_reuse_likely()
     return 0
 }
 
+# A deployment stages a new APK with a newer mtime than the fast stamp. The
+# next preparation is then stale even if the previous one took a second, so
+# the splash must be shown instead of a long black console wait.
+dfu_apk_staged_after_stamp()
+{
+    local stamp="$DFU_CONFIG_DIR/preparation-fast.v1"
+    local newer
+    [ -f "$stamp" ] || return 1
+    newer=$(find "$DFU_APK_DIR" -maxdepth 1 -type f -name '*.apk' \
+        -newer "$stamp" -print -quit 2>/dev/null)
+    [ -n "$newer" ]
+}
+
 # Knulli (exfat-fuse) stalls when the SDL/EGL splash runs during the full
 # extraction and its framebuffer console deadlocks while the frontend still
 # holds the display, so those installs skip both.  The log keeps the phases.
 if { [ ! -f "$DFU_RUNTIME_DIR/dfu-preparation.manifest" ] ||
-     [ "$prepare_seconds_prev" -ge 2 ]; } &&
+     [ "$prepare_seconds_prev" -ge 2 ] ||
+     dfu_apk_staged_after_stamp; } &&
    ! dfu_fast_stamp_reuse_likely &&
    dfu_splash_is_safe; then
     # The frontend released the display just before this process started.
@@ -1741,7 +1755,7 @@ printf 'ui-hook-contract=%s family=%s\n' \
 dfu_cooked_runtime_check()
 {
     case "$DFU_PREPARED_FAMILY" in
-        portable-runtime-v2-r36s-compact-astc-texture-ui*)
+        portable-runtime-v2-r36s-compact-astc-texture-*)
             if [ ! -e "$DFU_COOKED_DATA_DIR" ] && [ ! -L "$DFU_COOKED_DATA_DIR" ]; then
                 return 0
             fi
@@ -1753,7 +1767,7 @@ dfu_cooked_runtime_check()
 }
 
 case "$DFU_PREPARED_FAMILY" in
-portable-runtime-v2-r36s-compact-astc-texture-ui322-20261128-082549-934|portable-runtime-v2-r36s-compact-astc-texture-ui323-20261130-122042-597|portable-runtime-v2-r36s-compact-astc-texture-ui324-20261130-133921-786|portable-runtime-v2-r36s-compact-astc-texture-ui325-20261130-141836-360|portable-runtime-v2-r36s-compact-astc-texture-ui326-20261130-153922-964|portable-runtime-v2-r36s-compact-astc-texture-ui327-20261206-093943-301|portable-runtime-v2-r36s-compact-astc-texture-ui328-20261206-112942-683|portable-runtime-v2-r36s-compact-astc-texture-ui329-20261206-123810-137|portable-runtime-v2-r36s-compact-astc-texture-ui330-20261206-135558-941|portable-runtime-v2-r36s-compact-astc-texture-ui331-20261206-143335-140|portable-runtime-v2-r36s-compact-astc-texture-ui332-20261206-160604-743|portable-runtime-v2-r36s-compact-astc-texture-ui334-20261206-164417-542|portable-runtime-v2-r36s-compact-astc-texture-ui335-20261206-173209-898)
+portable-runtime-v2-r36s-compact-astc-texture-ui322-20261128-082549-934|portable-runtime-v2-r36s-compact-astc-texture-ui323-20261130-122042-597|portable-runtime-v2-r36s-compact-astc-texture-ui324-20261130-133921-786|portable-runtime-v2-r36s-compact-astc-texture-ui325-20261130-141836-360|portable-runtime-v2-r36s-compact-astc-texture-ui326-20261130-153922-964|portable-runtime-v2-r36s-compact-astc-texture-ui327-20261206-093943-301|portable-runtime-v2-r36s-compact-astc-texture-ui328-20261206-112942-683|portable-runtime-v2-r36s-compact-astc-texture-ui329-20261206-123810-137|portable-runtime-v2-r36s-compact-astc-texture-ui330-20261206-135558-941|portable-runtime-v2-r36s-compact-astc-texture-ui331-20261206-143335-140|portable-runtime-v2-r36s-compact-astc-texture-ui332-20261206-160604-743|portable-runtime-v2-r36s-compact-astc-texture-ui334-20261206-164417-542|portable-runtime-v2-r36s-compact-astc-texture-ui335-20261206-173209-898|portable-runtime-v2-r36s-compact-astc-texture-rdbbudget-20261208-143842-853|portable-runtime-v2-r36s-compact-astc-texture-travelmap-20261208-161557-231|portable-runtime-v2-r36s-compact-astc-texture-uifont-20261208-165437-188|portable-runtime-v2-r36s-compact-astc-texture-fontfix-20261208-173501-447)
         dfu_cooked_runtime_check || {
                 printf 'Daggerfall Unity: Portable Cooked Runtime data is missing: %s\n' \
                     "$DFU_COOKED_DATA_DIR"
@@ -2234,6 +2248,10 @@ dfu_persistent_state_preflight()
        [ "$DFU_PREPARED_FAMILY" = portable-runtime-v2-r36s-compact-astc-texture-ui332-20261206-160604-743 ] ||
        [ "$DFU_PREPARED_FAMILY" = portable-runtime-v2-r36s-compact-astc-texture-ui334-20261206-164417-542 ] ||
        [ "$DFU_PREPARED_FAMILY" = portable-runtime-v2-r36s-compact-astc-texture-ui335-20261206-173209-898 ] ||
+       [ "$DFU_PREPARED_FAMILY" = portable-runtime-v2-r36s-compact-astc-texture-rdbbudget-20261208-143842-853 ] ||
+       [ "$DFU_PREPARED_FAMILY" = portable-runtime-v2-r36s-compact-astc-texture-travelmap-20261208-161557-231 ] ||
+       [ "$DFU_PREPARED_FAMILY" = portable-runtime-v2-r36s-compact-astc-texture-uifont-20261208-165437-188 ] ||
+       [ "$DFU_PREPARED_FAMILY" = portable-runtime-v2-r36s-compact-astc-texture-fontfix-20261208-173501-447 ] ||
        { [ "$DFU_PREPARED_FAMILY" = portable-runtime-v2-r36s-compact-astc-texture-ui322-20261128-082549-934 ] || [ "$DFU_PREPARED_FAMILY" = portable-runtime-v2-r36s-compact-astc-texture-ui323-20261130-122042-597 ] || [ "$DFU_PREPARED_FAMILY" = portable-runtime-v2-r36s-compact-astc-texture-ui324-20261130-133921-786 ] || [ "$DFU_PREPARED_FAMILY" = portable-runtime-v2-r36s-compact-astc-texture-ui325-20261130-141836-360 ] || [ "$DFU_PREPARED_FAMILY" = portable-runtime-v2-r36s-compact-astc-texture-ui326-20261130-153922-964 ]; } ||
        [ "$DFU_PREPARED_FAMILY" = portable-runtime-v2-r36s-compact-astc-texture-ui314-20261126-163329-337 ] ||
        [ "$DFU_PREPARED_FAMILY" = portable-runtime-v2-r36s-compact-astc-texture-ui313-20261126-152953-024 ] ||
@@ -2258,7 +2276,7 @@ dfu_persistent_state_preflight()
        [ "$DFU_PREPARED_FAMILY" = portable-rk3326-hybrid-nature-distance-tiers-visibility-diagnostic ] ||
        [ "$DFU_PREPARED_FAMILY" = portable-rk3326-hybrid-nature-distance-tiers-visibility-snapshot-only ]; then
         { case "$DFU_PREPARED_FAMILY" in
-              portable-runtime-v2-r36s-compact-astc-texture-ui*)
+              portable-runtime-v2-r36s-compact-astc-texture-*)
                   [ ! -e "$DFU_COOKED_DATA_DIR" ] ||
                       [ -f "$DFU_COOKED_DATA_DIR/manifest.ini" ] ;;
               *)

@@ -2307,6 +2307,40 @@ static const snap_owner_hook_profile snap_owner_hook_profiles[] = {
         snap_owner_on_gui_guard_ui326_20261130,
         snap_owner_listbox_draw_guard_ui326_20261130,
     },
+    /* Uniform RDB Array page budget, clamp and latched stock fallback.
+     * OnGUI keeps the stp x30,x21,[sp,#-32]! prologue; ListBox.Draw keeps
+     * the 6dbb23e9 entry. */
+    {
+        "79b348512266493fbc56c59311593c18036eb4eb",
+        UINT64_C(0x2207a44),
+        UINT64_C(0x235a454),
+        snap_owner_on_gui_guard_ui326_20261130,
+        snap_owner_listbox_draw_guard_ui326_20261130,
+    },
+    /* Travel-map header label scale on the same page budget. */
+    {
+        "c437d2b942f09916cc9bf68552e0a5f94ebed4c2",
+        UINT64_C(0x2207b1c),
+        UINT64_C(0x235a6d4),
+        snap_owner_on_gui_guard_ui326_20261130,
+        snap_owner_listbox_draw_guard_ui326_20261130,
+    },
+    /* Final UI font pass. */
+    {
+        "08a694ec6077c3d01e97c5b81a20ab2ff1d258ca",
+        UINT64_C(0x2207c5c),
+        UINT64_C(0x235adcc),
+        snap_owner_on_gui_guard_ui326_20261130,
+        snap_owner_listbox_draw_guard_ui326_20261130,
+    },
+    /* Native LargeFont pass and automap nameplate multiplier. */
+    {
+        "2091b457beec453abcad5b7db21f2919a0995185",
+        UINT64_C(0x2207d04),
+        UINT64_C(0x235b0d8),
+        snap_owner_on_gui_guard_ui326_20261130,
+        snap_owner_listbox_draw_guard_ui326_20261130,
+    },
     /* Buffered FAR index */
     {
         "56e382edf369c08025cef0db6e4d5379301bb795",
