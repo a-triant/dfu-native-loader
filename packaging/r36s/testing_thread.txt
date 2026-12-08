@@ -1,5 +1,7 @@
-1 GB devices require 768 MB ZRAM. On AmberELEC the port sets this up itself;
-on other firmware configure it in the system. 2 GB devices do not need it.
+1 GB devices benefit from 768 MB ZRAM. On the 1 GB class the port sets this up
+itself: root directly, or non-root through passwordless sudo when no zram is
+active; without sudo it skips. It reuses an existing device and never resizes
+it. Set DFU_ZRAM=0 to disable the setup. 2 GB devices do not need it.
 
 Game Information
 Title: Daggerfall Unity

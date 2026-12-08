@@ -38,24 +38,64 @@ fi
 DFU_LAUNCHER_FINISHED=0
 DFU_LAUNCHER_DIR=""
 DFU_PROVIDER_SHIM_DIR=""
-DFU_AMBERELEC_ZRAM_SWAPPINESS=""
-DFU_AMBERELEC_ZRAM_SWAPPINESS_CHANGED=0
+DFU_ZRAM_SWAPPINESS=""
+DFU_ZRAM_SWAPPINESS_CHANGED=0
+DFU_ZRAM_PRIVILEGE=""
 
-# AmberELEC's autostart sets vm.swappiness=1 and its swapfile is mounted at
-# priority 10000, so a default-priority zram device is never selected.  The
-# 1 GiB class gets a higher-priority zram device before the guest starts; the
-# setup is best effort and never aborts the launch.
-dfu_amberelec_zram_restore()
+# Privileged zram operations run directly as root, or through passwordless
+# sudo only when DFU_ZRAM_USE_SUDO=1 is explicitly enabled for a test.  The
+# normal launch leaves the sudo path off.
+dfu_zram_write()
 {
-    [ "$DFU_AMBERELEC_ZRAM_SWAPPINESS_CHANGED" -eq 1 ] || return 0
-    DFU_AMBERELEC_ZRAM_SWAPPINESS_CHANGED=0
-    if printf '%s\n' "${DFU_AMBERELEC_ZRAM_SWAPPINESS:-60}" \
-        > /proc/sys/vm/swappiness 2>/dev/null; then
-        printf 'memory-policy=amberelec-zram=swappiness-restored value=%s\n' \
-            "${DFU_AMBERELEC_ZRAM_SWAPPINESS:-60}"
+    local path=$1 value=$2
+    if [ "$DFU_ZRAM_PRIVILEGE" = sudo ]; then
+        printf '%s\n' "$value" | sudo -n tee "$path" >/dev/null 2>&1
     else
-        printf 'memory-policy=amberelec-zram=swappiness-restore-failed value=%s\n' \
-            "${DFU_AMBERELEC_ZRAM_SWAPPINESS:-60}"
+        printf '%s\n' "$value" > "$path" 2>/dev/null
+    fi
+}
+
+dfu_zram_run()
+{
+    if [ "$DFU_ZRAM_PRIVILEGE" = sudo ]; then
+        sudo -n "$@"
+    else
+        "$@"
+    fi
+}
+
+# Resolve a privileged helper even when the non-root PATH omits /sbin.
+dfu_zram_tool()
+{
+    local name=$1 candidate
+
+    if command -v "$name" >/dev/null 2>&1; then
+        printf '%s\n' "$name"
+        return 0
+    fi
+    for candidate in /sbin/$name /usr/sbin/$name /bin/$name /usr/bin/$name; do
+        [ -x "$candidate" ] || continue
+        printf '%s\n' "$candidate"
+        return 0
+    done
+    return 1
+}
+
+# Firmware zram/swap policy: on the 1 GiB class the port creates or reuses a
+# high-priority zram device before the guest starts.  Several firmwares mount
+# a low-priority or SD-card swapfile and set vm.swappiness low, so a default
+# zram device would be ignored.  The setup is capability-based, best effort,
+# and never aborts the launch.
+dfu_zram_restore()
+{
+    [ "$DFU_ZRAM_SWAPPINESS_CHANGED" -eq 1 ] || return 0
+    DFU_ZRAM_SWAPPINESS_CHANGED=0
+    if dfu_zram_write /proc/sys/vm/swappiness "${DFU_ZRAM_SWAPPINESS:-60}"; then
+        printf 'memory-policy=zram=swappiness-restored value=%s\n' \
+            "${DFU_ZRAM_SWAPPINESS:-60}"
+    else
+        printf 'memory-policy=zram=swappiness-restore-failed value=%s\n' \
+            "${DFU_ZRAM_SWAPPINESS:-60}"
     fi
 }
 
@@ -63,7 +103,7 @@ dfu_launcher_finish()
 {
     [ "$DFU_LAUNCHER_FINISHED" -eq 0 ] || return 0
     DFU_LAUNCHER_FINISHED=1
-    dfu_amberelec_zram_restore
+    dfu_zram_restore
     if [ "${DFU_WRAPPED:-0}" != 1 ] &&
        command -v pm_finish >/dev/null 2>&1; then
         pm_finish >/dev/null 2>&1 || true
@@ -1018,12 +1058,14 @@ if [ "$DFU_PHASE052_SIGSEGV_ATTRIBUTION" -eq 1 ]; then
         "$DFU_PHASE052_MARKER_VALUE"
 fi
 
-# AmberELEC's mount-swap mounts /storage/.cache/swapfile at priority 10000 and
-# its autostart sets vm.swappiness=1, so zram is effectively ignored.  On the
-# 1 GiB class add a higher-priority zram device before the guest starts.  Every
-# step is best effort: a missing module or a failed command leaves the normal
-# launch untouched, and the existing swapfile stays as the fallback.
-dfu_amberelec_zram_arm_swappiness()
+# Firmware swap managers differ: AmberELEC mounts an SD-card swapfile at
+# priority 10000 with swappiness 1; Knulli, ROCKNIX and muOS may already own a
+# zram or swap device.  The launcher therefore keys on capabilities, not on the
+# firmware name: root, the 1 GiB class, an active zram device or a loadable
+# zram module.  It reuses an active device and never resizes it.  Every step is
+# best effort: a missing module or a failed command leaves the normal launch
+# untouched, and any existing swapfile stays as the fallback.
+dfu_zram_arm_swappiness()
 {
     local current=
 
@@ -1031,48 +1073,106 @@ dfu_amberelec_zram_arm_swappiness()
     case "$current" in
         ''|*[!0-9]*) current=60 ;;
     esac
-    DFU_AMBERELEC_ZRAM_SWAPPINESS=$current
-    if [ "$current" = 100 ]; then
-        printf 'memory-policy=amberelec-zram=swappiness value=100 previous=100\n'
+    # Keep the value from before the first change; a repeated arm must not
+    # overwrite it with the already-raised 100.
+    [ "$DFU_ZRAM_SWAPPINESS_CHANGED" -eq 1 ] ||
+        DFU_ZRAM_SWAPPINESS=$current
+    if [ "$current" -ge 100 ]; then
+        printf 'memory-policy=zram=swappiness value=%s previous=%s reason=at-least-100\n' \
+            "$current" "$current"
         return 0
     fi
-    if printf '100\n' > /proc/sys/vm/swappiness 2>/dev/null; then
-        DFU_AMBERELEC_ZRAM_SWAPPINESS_CHANGED=1
-        printf 'memory-policy=amberelec-zram=swappiness value=100 previous=%s\n' \
-            "$current"
+    if dfu_zram_write /proc/sys/vm/swappiness 100; then
+        DFU_ZRAM_SWAPPINESS_CHANGED=1
+        printf 'memory-policy=zram=swappiness value=100 previous=%s\n' "$current"
         return 0
     fi
-    printf 'memory-policy=amberelec-zram=swappiness-failed previous=%s\n' "$current"
+    printf 'memory-policy=zram=swappiness-failed previous=%s\n' "$current"
     return 1
 }
 
-dfu_amberelec_zram_start()
+# Pick the first supported compressor in preference order and leave the kernel
+# default alone when the device advertises none of them.  The sysfs file lists
+# the active choice in brackets, for example "[lzo] deflate".
+dfu_zram_pick_algorithm()
 {
-    local memtotal=0 max_memtotal=1572864 candidate= attempt=0
-    local zram_priority= other_priority= zram_device= zram_used=
+    local sysdir=${1:-/sys/block/zram0}
+    local available= candidate= current=0 normalized=
 
-    grep -qi 'amberelec' /etc/os-release 2>/dev/null || return 0
-    [ "${DFU_AMBERELEC_ZRAM:-1}" = 1 ] || {
-        printf 'memory-policy=amberelec-zram=off reason=config\n'
-        return 0
-    }
-    if [ "$(id -u 2>/dev/null)" != 0 ]; then
-        printf 'memory-policy=amberelec-zram=skip reason=not-root\n'
-        return 0
-    fi
+    available=$(cat "$sysdir/comp_algorithm" 2>/dev/null) || return 1
+    [ -n "$available" ] || return 1
+    normalized=${available//[/}
+    normalized=${normalized//]/}
+    for candidate in lz4 lzo-rle lzo zstd deflate; do
+        case " $normalized " in
+            *" $candidate "*) ;;
+            *) continue ;;
+        esac
+        current=0
+        case "$available" in
+            *"[$candidate]"*) current=1 ;;
+        esac
+        if [ "$current" -eq 1 ]; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+        if dfu_zram_write "$sysdir/comp_algorithm" "$candidate"; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+dfu_zram_start()
+{
+    local memtotal=0 max_memtotal=1572864 attempt=0
+    local zram_priority= other_priority= zram_device= zram_used=
+    local zram_algorithm= zram_config=
+    local modprobe_bin= mkswap_bin= swapon_bin= swapoff_bin=
+
+    zram_config=${DFU_ZRAM:-${DFU_AMBERELEC_ZRAM:-1}}
+    case "$zram_config" in
+        1) ;;
+        *)
+            printf 'memory-policy=zram=off reason=config value=%s\n' "$zram_config"
+            return 0
+            ;;
+    esac
     memtotal=$(awk '/^MemTotal:/{print $2; exit}' /proc/meminfo 2>/dev/null)
     case "$memtotal" in
         ''|*[!0-9]*) memtotal=0 ;;
     esac
-    case "${DFU_AMBERELEC_ZRAM_MAX_KB:-}" in
-        ''|*[!0-9]*) ;;
-        *) max_memtotal=$DFU_AMBERELEC_ZRAM_MAX_KB ;;
+    case "${DFU_ZRAM_MAX_KB:-}" in
+        ''|*[!0-9]*)
+            case "${DFU_AMBERELEC_ZRAM_MAX_KB:-}" in
+                ''|*[!0-9]*) ;;
+                *) max_memtotal=$DFU_AMBERELEC_ZRAM_MAX_KB ;;
+            esac
+            ;;
+        *) max_memtotal=$DFU_ZRAM_MAX_KB ;;
     esac
     if [ "$memtotal" -le 0 ] || [ "$memtotal" -ge "$max_memtotal" ]; then
-        printf 'memory-policy=amberelec-zram=skip reason=ram-class memtotal-kb=%s max-kb=%s\n' \
+        printf 'memory-policy=zram=skip reason=ram-class memtotal-kb=%s max-kb=%s\n' \
             "$memtotal" "$max_memtotal"
         return 0
     fi
+    # The 1 GiB class is the only place where the port manages zram.  A
+    # non-root firmware is used only when passwordless sudo is available; the
+    # port itself stays non-root and the privileged commands are narrow.
+    DFU_ZRAM_PRIVILEGE=
+    if [ "$(id -u 2>/dev/null)" = 0 ]; then
+        DFU_ZRAM_PRIVILEGE=root
+    elif command -v sudo >/dev/null 2>&1 &&
+         sudo -n true 2>/dev/null; then
+        DFU_ZRAM_PRIVILEGE=sudo
+        printf 'memory-policy=zram=privilege value=sudo\n'
+    else
+        printf 'memory-policy=zram=skip reason=not-root\n'
+        return 0
+    fi
+    swapoff_bin=$(dfu_zram_tool swapoff 2>/dev/null) || swapoff_bin=
+    swapon_bin=$(dfu_zram_tool swapon 2>/dev/null) || swapon_bin=
     if grep -q '^/dev/zram' /proc/swaps 2>/dev/null; then
         zram_device=$(awk '$1 ~ /^\/dev\/zram/ {print $1; exit}' \
             /proc/swaps 2>/dev/null)
@@ -1081,6 +1181,7 @@ dfu_amberelec_zram_start()
         zram_used=$(awk '$1 ~ /^\/dev\/zram/ {print $4; exit}' \
             /proc/swaps 2>/dev/null)
         other_priority=$(awk '
+            BEGIN { max = -2147483648 }
             $1 != "Filename" && $1 !~ /^\/dev\/zram/ && NF >= 5 {
                 if ($5 + 0 > max) { max = $5 + 0; seen = 1 }
             }
@@ -1092,85 +1193,111 @@ dfu_amberelec_zram_start()
         case "$zram_used" in
             ''|*[!0-9]*) zram_used=-1 ;;
         esac
-        printf 'memory-policy=amberelec-zram=reuse reason=already-active device=%s priority=%s other-priority=%s used-kb=%s\n' \
+        printf 'memory-policy=zram=reuse reason=already-active device=%s priority=%s other-priority=%s used-kb=%s\n' \
             "${zram_device:-none}" "$zram_priority" "${other_priority:-none}" "$zram_used"
+        if [ "$DFU_ZRAM_PRIVILEGE" = sudo ]; then
+            printf 'memory-policy=zram=reuse-skip reason=firmware-owned device=%s\n' \
+                "${zram_device:-none}"
+            return 0
+        fi
         if [ -z "$other_priority" ] ||
            [ "$zram_priority" -gt "$other_priority" ]; then
-            dfu_amberelec_zram_arm_swappiness || true
+            dfu_zram_arm_swappiness || true
         elif [ "$zram_used" -eq 0 ] && [ -n "$zram_device" ]; then
-            if command -v swapoff >/dev/null 2>&1 &&
-               command -v swapon >/dev/null 2>&1 &&
-               swapoff "$zram_device" 2>/dev/null; then
-                if swapon -p 20000 "$zram_device" 2>/dev/null &&
+            if [ -n "$swapoff_bin" ] && [ -n "$swapon_bin" ] &&
+               "$swapoff_bin" "$zram_device" 2>/dev/null; then
+                if "$swapon_bin" -p 20000 "$zram_device" 2>/dev/null &&
                    awk -v dev="$zram_device" '
                        $1 == dev && $5 == 20000 { found = 1 }
                        END { exit(found ? 0 : 1) }
                    ' /proc/swaps 2>/dev/null; then
-                    printf 'memory-policy=amberelec-zram=reprioritized device=%s old-priority=%s new-priority=20000 used-kb=0\n' \
+                    printf 'memory-policy=zram=reprioritized device=%s old-priority=%s new-priority=20000 used-kb=0\n' \
                         "$zram_device" "$zram_priority"
-                    dfu_amberelec_zram_arm_swappiness || true
+                    dfu_zram_arm_swappiness || true
                 else
-                    printf 'memory-policy=amberelec-zram=reprioritize-failed device=%s stage=swapon\n' \
+                    printf 'memory-policy=zram=reprioritize-failed device=%s stage=swapon\n' \
                         "$zram_device"
                 fi
             else
-                printf 'memory-policy=amberelec-zram=reprioritize-failed device=%s stage=swapoff\n' \
+                printf 'memory-policy=zram=reprioritize-failed device=%s stage=swapoff\n' \
                     "$zram_device"
             fi
         else
-            printf 'memory-policy=amberelec-zram=reuse-skip reason=priority used-kb=%s swappiness=unchanged\n' \
+            printf 'memory-policy=zram=reuse-skip reason=priority used-kb=%s swappiness=unchanged\n' \
                 "$zram_used"
         fi
         return 0
     fi
-    if command -v modprobe >/dev/null 2>&1; then
-        modprobe zram 2>/dev/null || true
-    else
-        for candidate in /sbin/modprobe /usr/sbin/modprobe /bin/modprobe \
-                         /usr/bin/modprobe; do
-            [ -x "$candidate" ] || continue
-            "$candidate" zram 2>/dev/null || true
-            break
-        done
+    # An initialized zram device can also be a mounted filesystem.  Never reset
+    # or reformat one that is in use: skip and let the firmware keep it.
+    if awk '$1 == "/dev/zram0" { found = 1 } END { exit(found ? 0 : 1) }' \
+        /proc/mounts 2>/dev/null; then
+        printf 'memory-policy=zram=skip reason=device-in-use device=/dev/zram0\n'
+        return 0
+    fi
+    if [ -d /sys/block/zram0/holders ] &&
+       [ -n "$(ls -A /sys/block/zram0/holders 2>/dev/null)" ]; then
+        printf 'memory-policy=zram=skip reason=device-in-use device=/dev/zram0 holders=present\n'
+        return 0
+    fi
+    modprobe_bin=$(dfu_zram_tool modprobe 2>/dev/null) || modprobe_bin=
+    if [ -n "$modprobe_bin" ]; then
+        dfu_zram_run "$modprobe_bin" zram 2>/dev/null || true
     fi
     while [ ! -e /dev/zram0 ] && [ "$attempt" -lt 10 ]; do
         sleep 0.1 2>/dev/null
         attempt=$((attempt + 1))
     done
     if [ ! -e /dev/zram0 ]; then
-        printf 'memory-policy=amberelec-zram=skip reason=no-device\n'
+        printf 'memory-policy=zram=skip reason=no-device\n'
         return 0
     fi
     # A previous failed attempt can leave an initialized but unswapped device.
-    # Reset it only when /proc/swaps proves nothing is using it.
+    # Reset it only when /proc/swaps and /proc/mounts prove nothing is using it.
     if [ -e /sys/block/zram0/disksize ] &&
        [ "$(cat /sys/block/zram0/disksize 2>/dev/null)" != 0 ]; then
-        printf '1\n' > /sys/block/zram0/reset 2>/dev/null || true
+        if ! dfu_zram_write /sys/block/zram0/reset 1; then
+            printf 'memory-policy=zram=skip reason=reset\n'
+            return 0
+        fi
     fi
-    if grep -qw lz4 /sys/block/zram0/comp_algorithm 2>/dev/null; then
-        printf 'lz4\n' > /sys/block/zram0/comp_algorithm 2>/dev/null || true
+    zram_algorithm=$(dfu_zram_pick_algorithm /sys/block/zram0 2>/dev/null) || \
+        zram_algorithm=
+    if [ -n "$zram_algorithm" ]; then
+        printf 'memory-policy=zram=algorithm value=%s\n' "$zram_algorithm"
+    else
+        printf 'memory-policy=zram=algorithm value=default reason=unavailable\n'
     fi
-    if ! printf '768M\n' > /sys/block/zram0/disksize 2>/dev/null; then
-        printf 'memory-policy=amberelec-zram=skip reason=disksize\n'
+    mkswap_bin=$(dfu_zram_tool mkswap 2>/dev/null) || mkswap_bin=
+    if [ -z "$mkswap_bin" ]; then
+        printf 'memory-policy=zram=skip reason=mkswap-tool\n'
         return 0
     fi
-    if ! mkswap /dev/zram0 >/dev/null 2>&1; then
-        printf 'memory-policy=amberelec-zram=skip reason=mkswap\n'
+    if [ -z "$swapon_bin" ]; then
+        printf 'memory-policy=zram=skip reason=swapon-tool\n'
         return 0
     fi
-    if ! swapon -p 20000 /dev/zram0 2>/dev/null; then
-        printf 'memory-policy=amberelec-zram=skip reason=swapon\n'
+    if ! dfu_zram_write /sys/block/zram0/disksize 768M; then
+        printf 'memory-policy=zram=skip reason=disksize\n'
+        return 0
+    fi
+    if ! dfu_zram_run "$mkswap_bin" /dev/zram0 >/dev/null 2>&1; then
+        printf 'memory-policy=zram=skip reason=mkswap\n'
+        return 0
+    fi
+    if ! dfu_zram_run "$swapon_bin" -p 20000 /dev/zram0 2>/dev/null; then
+        printf 'memory-policy=zram=skip reason=swapon\n'
         return 0
     fi
     if ! grep -q '^/dev/zram0' /proc/swaps 2>/dev/null; then
-        printf 'memory-policy=amberelec-zram=skip reason=swap-not-listed\n'
+        printf 'memory-policy=zram=skip reason=swap-not-listed\n'
         return 0
     fi
-    printf 'memory-policy=amberelec-zram=active size=768M priority=20000\n'
-    dfu_amberelec_zram_arm_swappiness || true
+    printf 'memory-policy=zram=active size=768M priority=20000\n'
+    dfu_zram_arm_swappiness || true
 }
 
-dfu_amberelec_zram_start
+dfu_zram_start
 
 dfu_install_keybinds()
 {
