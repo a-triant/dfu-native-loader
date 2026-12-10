@@ -4389,6 +4389,9 @@ static int snap_resolve(dfu_ui_snap *state)
     state->race_select_window_class = owner->api.class_from_name(
         owner->image, "DaggerfallWorkshop.Game.UserInterfaceWindows",
         "CreateCharRaceSelect");
+    state->hud_window_class = owner->api.class_from_name(
+        owner->image, "DaggerfallWorkshop.Game.UserInterfaceWindows",
+        "DaggerfallHUD");
     state->message_box_click_anywhere_field = state->message_box_class
         ? owner->api.class_get_field_from_name(state->message_box_class,
                                                "clickAnywhereToClose")
@@ -6883,12 +6886,65 @@ int dfu_ui_snap_travel_map_zoomed(const dfu_ui_snap *state)
 int dfu_ui_snap_get_live_cursor(const dfu_ui_snap *state, float *x, float *y,
                                 int *surface_width, int *surface_height)
 {
+    dfu_osk_ui_pointer_contract contract;
+    dfu_ui_snap_rect usable;
+    void *window = NULL;
+    void *panel = NULL;
+    int active = 0;
+    float point_x;
+    float point_y;
+
     if (!state || !x || !y || !surface_width || !surface_height ||
         !state->live_cursor_valid || !state->owner ||
         !dfu_osk_get_ui_surface_contract(state->owner, surface_width,
                                          surface_height) ||
         *surface_width <= 0 || *surface_height <= 0 ||
         !isfinite(state->live_cursor_x) || !isfinite(state->live_cursor_y))
+        return 0;
+    /* The fallback must never fire in pure gameplay: there the failed
+     * contract means the Activate key fallthrough (NPC talk, doors),
+     * and the cached live cursor is stale menu geometry.  Require a
+     * live DFU UI window and the point inside its usable rect. */
+    memset(&contract, 0, sizeof(contract));
+    contract.x = state->live_cursor_x;
+    contract.y = state->live_cursor_y;
+    contract.surface_width = *surface_width;
+    contract.surface_height = *surface_height;
+    if (!snap_active_window((dfu_ui_snap *)state, &contract, &window, &panel,
+                            &usable, &active) ||
+        !active || !window)
+        return 0;
+    /* dfHUD sits at the bottom of the window stack for the entire
+     * gameplay session, so "an active window exists" is also true in
+     * pure gameplay.  The HUD top window is exactly the gameplay case
+     * where the Activate key fallthrough must be preserved.  Fail
+     * closed: an unresolved HUD class (one-way resolve latch) must not
+     * reopen the fallback in gameplay — use the owner WindowCount
+     * (stack depth excluding HUD) as the backstop discriminator. */
+    {
+        void *window_class = state->owner->api.object_get_class
+                                 ? state->owner->api.object_get_class(window)
+                                 : NULL;
+
+        if (window_class && state->hud_window_class &&
+            window_class == state->hud_window_class)
+            return 0;
+        if (window_class && state->vid_player_window_class &&
+            window_class == state->vid_player_window_class)
+            return 0;
+        if (!window_class || !state->hud_window_class) {
+            int window_count = -1;
+
+            if (!snap_character_read_window_count((dfu_ui_snap *)state,
+                                                  &window_count) ||
+                window_count <= 0)
+                return 0;
+        }
+    }
+    point_x = state->live_cursor_x;
+    point_y = (float)*surface_height - state->live_cursor_y;
+    if (point_x < usable.x || point_x >= usable.x + usable.width ||
+        point_y < usable.y || point_y >= usable.y + usable.height)
         return 0;
     *x = state->live_cursor_x;
     *y = state->live_cursor_y;

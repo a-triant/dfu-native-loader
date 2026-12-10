@@ -90,6 +90,7 @@ typedef struct dfu_ui_snap {
     unsigned spellbook_shoulder_owned;
     void *message_box_class;
     void *race_select_window_class;
+    void *hud_window_class;
     int32_t race_select_current_id;
     float race_select_parked_x;
     float race_select_parked_y;
