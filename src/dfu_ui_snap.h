@@ -81,6 +81,8 @@ typedef struct dfu_ui_snap {
     void *talk_conversation_listbox_field;
     unsigned spellbook_shoulder_owned;
     void *message_box_class;
+    void *message_box_click_anywhere_field;
+    void *vid_player_window_class;
     void *talk_window_class;
     void *automap_window_class;
     void *automap_exterior_window_class;
@@ -263,6 +265,14 @@ typedef struct dfu_ui_snap {
     /* Top window is a pointer-free list surface (spell book, save/load, talk):
      * the selected row is the indicator, so no inherited pointer is drawn. */
     void *pointer_free_window;
+    /* Top window never takes a pointer at all (video playback, buttonless
+     * click-anywhere message box): the grant stays 0 even after real stick
+     * movement, unlike list surfaces where the stick reclaims the pointer. */
+    int pointer_force_hidden;
+    /* Top window is the VID player.  The input bridge flushes latched guest
+     * keys once when this falls, so a release swallowed during playback
+     * cannot ride into gameplay. */
+    int vid_player_active;
     int inventory_owner_kind;
     void *class_window;
     /* DaggerfallCharacterSheetWindow is a persistent parent window.  Keep a
@@ -434,6 +444,7 @@ void dfu_ui_snap_note_cursor_moved(dfu_ui_snap *state);
  * InputManager has necessarily updated its coordinates. */
 void dfu_ui_snap_note_cursor_input_moved(dfu_ui_snap *state);
 int dfu_ui_snap_controller_cursor_dormant(const dfu_ui_snap *state);
+int dfu_ui_snap_vid_player_active(const dfu_ui_snap *state);
 void dfu_ui_snap_set_controller_mode(dfu_ui_snap *state, int enabled);
 
 /* Install the exact owner-build ListBox.Draw and InputManager.OnGUI hooks

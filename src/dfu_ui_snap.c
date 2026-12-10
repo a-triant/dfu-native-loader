@@ -4239,6 +4239,13 @@ static int snap_resolve(dfu_ui_snap *state)
     state->message_box_class = owner->api.class_from_name(
         owner->image, "DaggerfallWorkshop.Game.UserInterfaceWindows",
         "DaggerfallMessageBox");
+    state->message_box_click_anywhere_field = state->message_box_class
+        ? owner->api.class_get_field_from_name(state->message_box_class,
+                                               "clickAnywhereToClose")
+        : NULL;
+    state->vid_player_window_class = owner->api.class_from_name(
+        owner->image, "DaggerfallWorkshop.Game.UserInterfaceWindows",
+        "DaggerfallVidPlayerWindow");
     state->talk_window_class = owner->api.class_from_name(
         owner->image, ui_namespace, "DaggerfallTalkWindow");
     state->automap_window_class = owner->api.class_from_name(
@@ -11065,6 +11072,8 @@ static void snap_pointer_free_observe_window(dfu_ui_snap *state)
         return;
     previous = state->pointer_free_window;
     state->pointer_free_window = NULL;
+    state->pointer_force_hidden = 0;
+    state->vid_player_active = 0;
     if (!state->controller_mode || !state->owner ||
         !state->owner->api.object_get_class ||
         dfu_osk_is_visible(state->owner))
@@ -11075,7 +11084,27 @@ static void snap_pointer_free_observe_window(dfu_ui_snap *state)
         !active || !window)
         return;
     window_class = state->owner->api.object_get_class(window);
-    if (window_class && window_class == state->spellbook_window_class) {
+    if (window_class && state->vid_player_window_class &&
+        window_class == state->vid_player_window_class) {
+        /* Video playback has no pointer navigation at all: hide the pointer
+         * unconditionally, even after stick movement. */
+        state->pointer_force_hidden = 1;
+        state->vid_player_active = 1;
+    } else if (window_class && state->message_box_class &&
+               window_class == state->message_box_class) {
+        int click_anywhere = 0;
+
+        /* Only the buttonless click-anywhere notice (city greetings, shop
+         * quality, holiday text) is pointer-free.  Boxes with real buttons
+         * keep the pointer so Yes/No hit-testing stays untouched. */
+        if (!state->message_box_click_anywhere_field ||
+            !snap_read_bool_field(state->owner, window,
+                                  state->message_box_click_anywhere_field,
+                                  &click_anywhere) ||
+            !click_anywhere)
+            return;
+        state->pointer_force_hidden = 1;
+    } else if (window_class && window_class == state->spellbook_window_class) {
         primary_field = state->spellbook_listbox_field;
     } else if (state->save_window_class &&
                window_class == state->save_window_class) {
@@ -11274,6 +11303,7 @@ void dfu_ui_snap_owner_on_gui(void *input_manager)
              * refuses the pointer it inherited from the world. */
             (state->cursor_pointer_latched ||
              (!state->list_mode && !state->pointer_free_window)) &&
+                !state->pointer_force_hidden &&
                 !dfu_osk_is_visible(state->owner) &&
                 dfu_osk_get_console_open_state(state->owner) != 1);
     snap_trace_cursor_gate(state, input_manager);
@@ -11777,6 +11807,11 @@ int dfu_ui_snap_controller_cursor_dormant(const dfu_ui_snap *state)
 {
     return state && (state->pointer_transition_dormant ||
                      state->pointer_hover_suppressed);
+}
+
+int dfu_ui_snap_vid_player_active(const dfu_ui_snap *state)
+{
+    return state && state->vid_player_active;
 }
 
 void dfu_ui_snap_set_controller_mode(dfu_ui_snap *state, int enabled)
@@ -12574,6 +12609,19 @@ static int snap_handle_button_once(dfu_ui_snap *state,
     }
     reference_x = contract.x;
     reference_y = (float)contract.surface_height - contract.y;
+    if (!cold_start && state->selected_identity == 0 &&
+        contract.x >= 0.0f && contract.x < 16.0f &&
+        contract.y >= 0.0f && contract.y < 16.0f &&
+        contract.surface_width > 0 && contract.surface_height > 0) {
+        /* The controller cursor armed at the un-moved mouse position (0,0)
+         * before any real movement: that corner is not a user-chosen
+         * reference, and from it Down geometrically finds nothing on the
+         * start screen.  Treat it like the contract-unavailable cold path
+         * and start from the surface centre instead. */
+        reference_x = contract.surface_width * 0.5f;
+        reference_y = contract.surface_height * 0.5f;
+        cold_start = 1;
+    }
     if (state->selected_identity != 0) {
         for (size_t index = 0; index < walk.target_count; ++index) {
             if (walk.targets[index].identity == state->selected_identity) {

@@ -73,6 +73,13 @@ void dfu_input_contract_reset(dfu_input_contract_state *state)
     if (!state)
         return;
     memset(state, 0, sizeof(*state));
+    /* A reset is a boundary (OSK suppression, focus/device loss): the guest
+     * may still hold the last MotionEvent axes. Sequence 0 would make
+     * dfu_input_contract_motion_due never re-emit a neutral event until the
+     * next physical change, so a stale Axis4/Axis5 can keep spinning the
+     * camera. Seed 1 so the next poll emits one neutral resend (and the
+     * periodic resend keeps working) with the post-boundary axes. */
+    state->sequence = 1;
 }
 
 int dfu_input_contract_overlay_dpad_forward(unsigned button, int down,

@@ -476,6 +476,7 @@ static int16_t dfu_input_physical_left_axes[2];
 static int dfu_input_travel_cursor_owned;
 static int dfu_input_travel_physical_r1_down;
 static int dfu_input_travel_pan_key_down;
+static int dfu_input_vid_player_was_active;
 static uint64_t dfu_input_last_motion_sequence;
 static uint64_t dfu_input_last_motion_poll_sequence;
 static uint64_t dfu_input_sample_sequence;
@@ -7792,6 +7793,24 @@ static int dfu_input_poll(void)
     dfu_ui_snap_tick_frame(&dfu_input_ui_snap, now_ns,
                            (dfu_input_poll_sequence & 1u) != 0u);
     dfu_input_sync_travel_map_state();
+    {
+        /* Leaving VID playback is a window boundary the key fences cannot
+         * see: a release claimed during the pop would leave the guest key
+         * held into gameplay.  Flush latched guest keys and re-send the
+         * current motion once; genuinely held inputs are re-sampled by the
+         * next poll. */
+        int vid_active = dfu_ui_snap_vid_player_active(&dfu_input_ui_snap);
+
+        if (dfu_input_vid_player_was_active && !vid_active) {
+            for (unsigned button = 0; button < DFU_INPUT_BUTTON_COUNT; ++button)
+                if ((dfu_input_guest_buttons_down & (1u << button)) &&
+                    (int)button != dfu_input_modal_close_button)
+                    dfu_input_inject_key((int)button, 0);
+            if (!dfu_input_pointer_mode)
+                dfu_input_inject_motion();
+        }
+        dfu_input_vid_player_was_active = vid_active;
+    }
     if (dfu_automated_input_requested() &&
         dfu_input_automated_selected_index >= 0 && now_ns != 0u) {
         dfu_automated_input_note_sdl_sample(
