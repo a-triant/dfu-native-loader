@@ -22,6 +22,7 @@
 #define DFU_UI_SNAP_BUTTON_Y 3u
 #define DFU_UI_SNAP_BUTTON_L1 4u
 #define DFU_UI_SNAP_BUTTON_R1 5u
+#define DFU_UI_SNAP_BUTTON_START 7u
 #define DFU_UI_SNAP_BUTTON_UP 10u
 #define DFU_UI_SNAP_BUTTON_DOWN 11u
 #define DFU_UI_SNAP_BUTTON_LEFT 12u
@@ -67,6 +68,8 @@ typedef struct dfu_ui_snap {
     dfu_osk *owner;
     void *panel_class;
     void *button_class;
+    void *checkbox_class;
+    void *horizontal_slider_class;
     void *listbox_class;
     void *class_select_window_class;
     void *class_questions_window_class;
@@ -77,10 +80,20 @@ typedef struct dfu_ui_snap {
     void *spellbook_listbox_field;
     void *save_window_class;
     void *save_listbox_field;
+    void *setup_wizard_window_class;
+    void *advanced_settings_window_class;
+    void *setup_wizard_resolution_list_field;
+    void *setup_wizard_quality_list_field;
+    void *setup_wizard_test_button_field;
     void *talk_topic_listbox_field;
     void *talk_conversation_listbox_field;
     unsigned spellbook_shoulder_owned;
     void *message_box_class;
+    void *race_select_window_class;
+    int32_t race_select_current_id;
+    float race_select_parked_x;
+    float race_select_parked_y;
+    int race_select_parked_valid;
     void *message_box_click_anywhere_field;
     void *vid_player_window_class;
     void *talk_window_class;
@@ -100,6 +113,8 @@ typedef struct dfu_ui_snap {
     void *component_size_method;
     void *component_scale_method;
     void *component_name_method;
+    void *component_mouse_over_bg_get_method;
+    void *component_mouse_over_bg_set_method;
     void *listbox_list_items_method;
     void *listbox_scroll_index_method;
     void *listbox_scroll_up_method;
@@ -203,6 +218,26 @@ typedef struct dfu_ui_snap {
     void *single_list_window;
     void *single_list_listbox;
     int single_list_pointer_owned;
+    /* Setup Wizard Resolution stage dual-list surface, scoped to the exact
+     * wizard class.  Focus is 0=resolution list, 1=quality list, 2=test
+     * button, -1=none. */
+    void *setup_wizard_window;
+    void *setup_wizard_resolution_listbox;
+    void *setup_wizard_quality_listbox;
+    void *setup_wizard_test_button;
+    int setup_wizard_focus;
+    int setup_wizard_pointer_owned;
+    void *setup_wizard_last_identity;
+    void *slider_edit_component;
+    int32_t slider_edit_saved_value;
+    int slider_edit_active;
+    int slider_a_owned;
+    float slider_edit_saved_color[4];
+    int slider_edit_saved_color_valid;
+    int slider_edit_highlight_applied;
+    void *slider_scroll_field;
+    void *slider_total_field;
+    void *slider_display_field;
     /* Window that was on top when the current A press started.  A press that
      * outlives its window (and lands in a window opened by that same press)
      * must not activate a row there. */
@@ -228,10 +263,26 @@ typedef struct dfu_ui_snap {
     void *travel_map_zoom_field;
     void *travel_map_selected_region_field;
     void *travel_map_index_field;
+    void *travel_filter_dungeons_field;
+    void *travel_filter_temples_field;
+    void *travel_filter_homes_field;
+    void *travel_filter_towns_field;
+    void *travel_identifying_field;
+    void *travel_finding_location_field;
+    void *travel_zoom_offset_field;
+    void *travel_zoomfactor_field;
+    void *travel_reveal_field;
+    void *game_manager_class;
+    void *game_manager_instance_method;
+    void *game_manager_player_gps_method;
+    void *player_gps_class;
+    void *player_gps_has_discovered_method;
     void *fast_travel_popup_class;
     void *fast_travel_begin_method;
     void *component_tag_method;
     void *component_trigger_mouse_click_method;
+    void *slider_get_value_method;
+    void *slider_set_value_method;
     void *cursor_visible_field;
     void *cursor_position_field;
     void *cursor_rect_field;
@@ -401,6 +452,22 @@ typedef struct dfu_ui_snap {
     float travel_map_right_y;
     int travel_map_right_fenced;
     unsigned travel_map_right_neutral_mask;
+    int32_t travel_map_current_region;
+    float travel_map_parked_x;
+    float travel_map_parked_y;
+    int travel_map_parked_valid;
+    int32_t travel_region_current_pixel_id;
+    int32_t travel_region_parked_region;
+    int32_t travel_region_parked_map_index;
+    float travel_region_parked_x;
+    float travel_region_parked_y;
+    int travel_region_parked_valid;
+    float travel_region_parked_zoom_x;
+    float travel_region_parked_zoom_y;
+    int travel_region_parked_zoomed;
+    void *travel_player_gps;
+    unsigned travelmap_button_level_mask;
+    unsigned travelmap_button_owned_mask;
     /* Fast Travel opens directly after the Travel Map destination decision.
      * Keep its default-BEGIN convenience separate from generic snap state so
      * normal pointer/button behavior remains authoritative after navigation. */
@@ -558,6 +625,10 @@ int dfu_ui_snap_fast_travel_begin_armed(const dfu_ui_snap *state);
  * right-stick cursor contribution.  Pan is requested through the same lower
  * owner semantic as L1/R1 (the Shift key condition in Update()). */
 int dfu_ui_snap_travel_map_zoomed(const dfu_ui_snap *state);
+int dfu_ui_snap_get_live_cursor(const dfu_ui_snap *state, float *x, float *y,
+                                int *surface_width, int *surface_height);
+int dfu_ui_snap_handle_travelmap_button(dfu_ui_snap *state, unsigned button,
+                                        int down);
 int dfu_ui_snap_travel_map_pan_requested(const dfu_ui_snap *state);
 float dfu_ui_snap_travel_map_cursor_axis(const dfu_ui_snap *state,
                                          unsigned axis);

@@ -48,6 +48,16 @@ int dfu_ui_snap_choose_target(const dfu_ui_snap_candidate *candidates,
  * is preferred; when no target lies forward in that direction, choose the
  * nearest valid target to the reference with the same deterministic tie
  * rules.  Return -1 when the candidate set is empty or invalid. */
+/* Column-scoped directional neighbor for two-column option surfaces:
+ * among forward candidates with positive transverse overlap with the
+ * current target's span, pick maximum overlap, then smallest primary
+ * distance.  Returns -1 when there is no same-column/row candidate. */
+int dfu_ui_snap_choose_column_target(const dfu_ui_snap_candidate *candidates,
+                                     size_t count, uintptr_t current_identity,
+                                     float reference_x, float reference_y,
+                                     dfu_ui_snap_direction direction,
+                                     size_t *chosen_index);
+
 int dfu_ui_snap_choose_initial_target(const dfu_ui_snap_candidate *candidates,
                                       size_t count, float reference_x,
                                       float reference_y,

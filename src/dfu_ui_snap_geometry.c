@@ -325,6 +325,117 @@ int dfu_ui_snap_choose_target(const dfu_ui_snap_candidate *candidates,
     return 0;
 }
 
+int dfu_ui_snap_choose_column_target(const dfu_ui_snap_candidate *candidates,
+                                     size_t count, uintptr_t current_identity,
+                                     float reference_x, float reference_y,
+                                     dfu_ui_snap_direction direction,
+                                     size_t *chosen_index)
+{
+    size_t best_index = 0;
+    const dfu_ui_snap_candidate *best = NULL;
+    double source_start;
+    double source_end;
+    double source_center;
+    double best_overlap = 0.0;
+    double best_primary = 0.0;
+    double best_perpendicular = 0.0;
+
+    if (!candidates || !chosen_index || !isfinite(reference_x) ||
+        !isfinite(reference_y) || direction < DFU_UI_SNAP_UP ||
+        direction > DFU_UI_SNAP_RIGHT)
+        return -1;
+    if (!snap_source_transverse_span(
+            candidates, count, current_identity, direction, reference_x,
+            reference_y, &source_start, &source_end, &source_center))
+        return -1;
+    for (size_t index = 0; index < count; ++index) {
+        const dfu_ui_snap_candidate *candidate = &candidates[index];
+        double center_x;
+        double center_y;
+        double delta_x;
+        double delta_y;
+        double primary;
+        double perpendicular;
+        double candidate_start;
+        double candidate_end;
+        double overlap;
+        int compare;
+
+        if (candidate->identity == 0 ||
+            candidate->identity == current_identity ||
+            !snap_valid_rect(&candidate->rect))
+            continue;
+        center_x = (double)candidate->rect.x +
+                   (double)candidate->rect.width * 0.5;
+        center_y = (double)candidate->rect.y +
+                   (double)candidate->rect.height * 0.5;
+        delta_x = center_x - (double)reference_x;
+        delta_y = center_y - (double)reference_y;
+        switch (direction) {
+        case DFU_UI_SNAP_UP:
+            primary = -delta_y;
+            perpendicular = fabs((double)center_x - source_center);
+            break;
+        case DFU_UI_SNAP_DOWN:
+            primary = delta_y;
+            perpendicular = fabs((double)center_x - source_center);
+            break;
+        case DFU_UI_SNAP_LEFT:
+            primary = -delta_x;
+            perpendicular = fabs((double)center_y - source_center);
+            break;
+        case DFU_UI_SNAP_RIGHT:
+            primary = delta_x;
+            perpendicular = fabs((double)center_y - source_center);
+            break;
+        default:
+            continue;
+        }
+        if (!(primary > 0.000001) || !isfinite(primary) ||
+            !snap_candidate_transverse_span(&candidate->rect, direction,
+                                            &candidate_start,
+                                            &candidate_end))
+            continue;
+        overlap = fmin(source_end, candidate_end) -
+                  fmax(source_start, candidate_start);
+        if (!(overlap > 0.000001) || !isfinite(overlap))
+            continue;
+        if (!best) {
+            best = candidate;
+            best_index = index;
+            best_overlap = overlap;
+            best_primary = primary;
+            best_perpendicular = perpendicular;
+            continue;
+        }
+        if (overlap > best_overlap + 0.000001)
+            compare = -1;
+        else if (overlap < best_overlap - 0.000001)
+            compare = 1;
+        else if (primary < best_primary - 0.000001)
+            compare = -1;
+        else if (primary > best_primary + 0.000001)
+            compare = 1;
+        else if (perpendicular < best_perpendicular - 0.000001)
+            compare = -1;
+        else if (perpendicular > best_perpendicular + 0.000001)
+            compare = 1;
+        else
+            compare = snap_compare_geometry(candidate, best);
+        if (compare < 0) {
+            best = candidate;
+            best_index = index;
+            best_overlap = overlap;
+            best_primary = primary;
+            best_perpendicular = perpendicular;
+        }
+    }
+    if (!best)
+        return -1;
+    *chosen_index = best_index;
+    return 0;
+}
+
 int dfu_ui_snap_choose_initial_target(const dfu_ui_snap_candidate *candidates,
                                       size_t count, float reference_x,
                                       float reference_y,

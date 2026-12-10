@@ -5193,8 +5193,41 @@ static int dfu_input_pointer_activation_context(float *x, float *y)
         !dfu_pointer_map_controller_cursor_to_event(
             owner_cursor.x, owner_cursor.y, owner_cursor.surface_width,
             owner_cursor.surface_height, sdl_window_width, sdl_window_height,
-            x, y))
-        return 0;
+            x, y)) {
+        /* The owner contract gates on managed UsingController, which
+         * flips off for a frame after synthetic-mouse jumps; the snap
+         * live cursor (last verified write) is the fallback source so
+         * the press still clicks where the cursor visibly is. */
+        float live_x;
+        float live_y;
+        int surface_width;
+        int surface_height;
+
+        if (sdl_window_width <= 0 || sdl_window_height <= 0 ||
+            !dfu_ui_snap_get_live_cursor(&dfu_input_ui_snap, &live_x,
+                                         &live_y, &surface_width,
+                                         &surface_height) ||
+            !dfu_pointer_map_controller_cursor_to_event(
+                live_x, live_y, surface_width, surface_height,
+                sdl_window_width, sdl_window_height, x, y))
+            return 0;
+        dfu_input_activation_geometry.visible_cursor_x = live_x;
+        dfu_input_activation_geometry.visible_cursor_y = live_y;
+        dfu_input_activation_geometry.injected_click_x = *x;
+        dfu_input_activation_geometry.injected_click_y = *y;
+        dfu_input_activation_geometry.unity_surface_width = surface_width;
+        dfu_input_activation_geometry.unity_surface_height = surface_height;
+        dfu_input_activation_geometry.sdl_window_width = sdl_window_width;
+        dfu_input_activation_geometry.sdl_window_height = sdl_window_height;
+        dfu_input_activation_geometry.sdl_drawable_width =
+            sdl_drawable_width;
+        dfu_input_activation_geometry.sdl_drawable_height =
+            sdl_drawable_height;
+        dfu_input_activation_geometry.transform =
+            "SNAP_LIVE_CURSOR_FALLBACK";
+        dfu_input_activation_geometry.valid = 1;
+        return 1;
+    }
     dfu_input_activation_geometry.visible_cursor_x = owner_cursor.x;
     dfu_input_activation_geometry.visible_cursor_y = owner_cursor.y;
     dfu_input_activation_geometry.injected_click_x = *x;
@@ -6032,6 +6065,15 @@ static void dfu_input_set_button_direct(int button, int down)
                                       (unsigned)button, down);
         return;
     }
+    if ((button == DFU_INPUT_BUTTON_X || button == DFU_INPUT_BUTTON_START) &&
+        dfu_ui_snap_handle_travelmap_button(
+            &dfu_input_ui_snap, (unsigned)button, down)) {
+        /* X is I'M AT and Start is FIND on the Travel Map; the owned
+         * press is consumed whole so Start cannot leak as Escape/back. */
+        dfu_ui_snap_note_button_state(&dfu_input_ui_snap,
+                                      (unsigned)button, down);
+        return;
+    }
     if (dfu_ui_snap_consume_modal_button(
             &dfu_input_ui_snap, (unsigned)button, down)) {
         /* A normal snapped Button can open the modal from the authentic
@@ -6070,7 +6112,9 @@ static void dfu_input_set_button_direct(int button, int down)
      * Otherwise the managed Button sees the release at the NEW position and
      * activates the control the D-pad just focused: the bonus-stat +/- rows
      * changed points without an explicit press. */
-    if (down && dfu_input_pointer_button_down &&
+    if (down && button >= DFU_INPUT_BUTTON_UP &&
+        button <= DFU_INPUT_BUTTON_RIGHT &&
+        dfu_input_pointer_button_down &&
         dfu_ui_activation_is_down(&dfu_input_ui_activation)) {
         (void)dfu_ui_activation_handle_a(
             &dfu_input_ui_activation, 0, 0, dfu_input_ui_activation_x,

@@ -335,6 +335,82 @@ R36S_COMPACT_ASTC_TEXTURE_FONTFIX_20261208_173501_447_AA_ANDROID_SHARED_SHA256='
 R36S_COMPACT_ASTC_TEXTURE_FONTFIX_20261208_173501_447_AA_ANDROID_LOCALES_SHA256='89ea8715db3bcdbd1e7eda43b4020d6d5191b3956ef34d54ee689be49b0b2864'
 R36S_COMPACT_ASTC_TEXTURE_FONTFIX_20261208_173501_447_AA_ANDROID_STRINGS_SHA256='579a72a24fce7d4ffacbdb2704747e40f1a48293b4c79d6d97f4ac5e717fedf2'
 R36S_COMPACT_ASTC_TEXTURE_FONTFIX_20261208_173501_447_AA_LINK_SHA256='a323be92be133aaa07065d02829d5e91bd1984f6fc26a0af721941490f711615'
+R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_APK_NAME=R36S_Compact_DeviceGenerated_Release_ARM64_GLES3_20261210_153726_368.apk
+R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_APK_SHA256=84d81233e3e81d2c653b679e3cae35ebff27e161597b83213f5da8d30b852f07
+R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_APK_BYTES=66295440
+R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_LIBMAIN_SHA256=e6ee684092c38dd1f604c572506ada33238dd94fb0ac0220b06d4d82ead2cf31
+R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_LIBUNITY_SHA256=026219e392e0149df5db3d735feb45494e4a0bd5c5b1a06c7ac897b41b70c10b
+R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_LIBIL2CPP_SHA256=515d2f5dbf3e79f2cae0690ce89e8df3dbae5d00ddbc0d1ee3c95c11015fb274
+R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_BURST_SHA256=16d75dfb13e9bf164272386a5b921b99d234d243d40e55f5f032d51bcdd61a78
+R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_METADATA_SHA256=88833a91666829bdc65f9157e1e321a76ee39ce59ed4eb4e25b20639f6de69ba
+R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_RUNTIME_INITIALIZERS_SHA256='74c32559c9b9a69b0046c31c951776b674f2db2f90c6f22823d58544b303a8b3'
+R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_BOOT_CONFIG_SHA256=98b22dd0c144f1f5bc9c04193009b29a8ba2e10f733c173be0f5040d80fe78aa
+R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_MANIFEST_SHA256='cf31489f58697bbd62a8fb0c8e74ea853e0768d5e8597d18e8e9cb17c5abdeb4'
+R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_RESOURCES_SHA256='da396b3d4d70455c2ff6056e3bdd8408941357869170c275027b6da59b708bad'
+R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_UNITY_APP_GUID_SHA256=66d5d729616e6ff221de601981da789497071247d4b758fdc0c4fba16249c4d2
+R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_AA_CATALOG_SHA256='223346e45e8f73e4841e78b0ee14a604ec38b9f5efe6fe96fa7e51ba3810ccc4'
+R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_AA_SETTINGS_SHA256='d259404878b84a78aaf5a707cb502d578deb45d71e97756da1cb60b3c72cba43'
+R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_AA_ANDROID_SHARED_SHA256='1840c238092685bcc71253b935593f43d573de483b4e093edf2dbd0895f6a447'
+R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_AA_ANDROID_LOCALES_SHA256='89ea8715db3bcdbd1e7eda43b4020d6d5191b3956ef34d54ee689be49b0b2864'
+R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_AA_ANDROID_STRINGS_SHA256='579a72a24fce7d4ffacbdb2704747e40f1a48293b4c79d6d97f4ac5e717fedf2'
+R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_AA_LINK_SHA256='a323be92be133aaa07065d02829d5e91bd1984f6fc26a0af721941490f711615'
+R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_APK_NAME=R36S_Compact_DeviceGenerated_Release_ARM64_GLES3_20261210_164436_119.apk
+R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_APK_SHA256=fa4d6ab5a50d153510969fc099aa5662f527b3c6f641ad69348dcd97933ca41b
+R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_APK_BYTES=66295257
+R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_LIBMAIN_SHA256=e6ee684092c38dd1f604c572506ada33238dd94fb0ac0220b06d4d82ead2cf31
+R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_LIBUNITY_SHA256=026219e392e0149df5db3d735feb45494e4a0bd5c5b1a06c7ac897b41b70c10b
+R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_LIBIL2CPP_SHA256=5bcb0db82d30c5cc11ba1dcb22cacb931f477d21f50ab5843009fd6f9ff2e194
+R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_BURST_SHA256=16d75dfb13e9bf164272386a5b921b99d234d243d40e55f5f032d51bcdd61a78
+R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_METADATA_SHA256=71847e8d976b338b1d926f229666ea3a3acc17282722892387fca0c06d4e37d9
+R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_RUNTIME_INITIALIZERS_SHA256='74c32559c9b9a69b0046c31c951776b674f2db2f90c6f22823d58544b303a8b3'
+R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_BOOT_CONFIG_SHA256=92d1b3b6f76891217e0d0ff83926114925422da23123a9e1f7032b62f4b871a0
+R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_MANIFEST_SHA256='cf31489f58697bbd62a8fb0c8e74ea853e0768d5e8597d18e8e9cb17c5abdeb4'
+R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_RESOURCES_SHA256='da396b3d4d70455c2ff6056e3bdd8408941357869170c275027b6da59b708bad'
+R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_UNITY_APP_GUID_SHA256=b3dbe92bfc42e7a24665cc14a246ccd7e896067efd011a961052ea95e529be6c
+R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_AA_CATALOG_SHA256='223346e45e8f73e4841e78b0ee14a604ec38b9f5efe6fe96fa7e51ba3810ccc4'
+R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_AA_SETTINGS_SHA256='d259404878b84a78aaf5a707cb502d578deb45d71e97756da1cb60b3c72cba43'
+R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_AA_ANDROID_SHARED_SHA256='1840c238092685bcc71253b935593f43d573de483b4e093edf2dbd0895f6a447'
+R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_AA_ANDROID_LOCALES_SHA256='89ea8715db3bcdbd1e7eda43b4020d6d5191b3956ef34d54ee689be49b0b2864'
+R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_AA_ANDROID_STRINGS_SHA256='579a72a24fce7d4ffacbdb2704747e40f1a48293b4c79d6d97f4ac5e717fedf2'
+R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_AA_LINK_SHA256='a323be92be133aaa07065d02829d5e91bd1984f6fc26a0af721941490f711615'
+R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_APK_NAME=R36S_Compact_DeviceGenerated_Release_ARM64_GLES3_20261210_184113_013.apk
+R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_APK_SHA256=542dc7c1493c8af188225f68977d9f503b360fba13482f7cf1d0acf7a8490cae
+R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_APK_BYTES=66297119
+R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_LIBMAIN_SHA256=e6ee684092c38dd1f604c572506ada33238dd94fb0ac0220b06d4d82ead2cf31
+R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_LIBUNITY_SHA256=026219e392e0149df5db3d735feb45494e4a0bd5c5b1a06c7ac897b41b70c10b
+R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_LIBIL2CPP_SHA256=20f3558b50d96a2f81ad533ece5425f4b3e6d3ac1e34aef387ce9ffcf1c0816c
+R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_BURST_SHA256=16d75dfb13e9bf164272386a5b921b99d234d243d40e55f5f032d51bcdd61a78
+R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_METADATA_SHA256=86c055f380e8d4906e15bcbbb077e766372a2bf0ca511e90dabb778d7db06297
+R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_RUNTIME_INITIALIZERS_SHA256='74c32559c9b9a69b0046c31c951776b674f2db2f90c6f22823d58544b303a8b3'
+R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_BOOT_CONFIG_SHA256=382cd0f2308d652b0401229b869d2ae908ee7da2141443edddcf32138b352772
+R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_MANIFEST_SHA256='cf31489f58697bbd62a8fb0c8e74ea853e0768d5e8597d18e8e9cb17c5abdeb4'
+R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_RESOURCES_SHA256='da396b3d4d70455c2ff6056e3bdd8408941357869170c275027b6da59b708bad'
+R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_UNITY_APP_GUID_SHA256=af6a578ce1cc3192f15c83534bc58e9b4a26e50824578dd15f8567fa25031202
+R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_AA_CATALOG_SHA256='223346e45e8f73e4841e78b0ee14a604ec38b9f5efe6fe96fa7e51ba3810ccc4'
+R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_AA_SETTINGS_SHA256='d259404878b84a78aaf5a707cb502d578deb45d71e97756da1cb60b3c72cba43'
+R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_AA_ANDROID_SHARED_SHA256='1840c238092685bcc71253b935593f43d573de483b4e093edf2dbd0895f6a447'
+R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_AA_ANDROID_LOCALES_SHA256='89ea8715db3bcdbd1e7eda43b4020d6d5191b3956ef34d54ee689be49b0b2864'
+R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_AA_ANDROID_STRINGS_SHA256='579a72a24fce7d4ffacbdb2704747e40f1a48293b4c79d6d97f4ac5e717fedf2'
+R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_AA_LINK_SHA256='a323be92be133aaa07065d02829d5e91bd1984f6fc26a0af721941490f711615'
+R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_APK_NAME=R36S_Compact_DeviceGenerated_Release_ARM64_GLES3_20261210_202149_338.apk
+R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_APK_SHA256=82b85f53cbf31f9df53ccaaa2336bc366c943b739b57dc31318a9fa77a59d838
+R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_APK_BYTES=66299726
+R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_LIBMAIN_SHA256=e6ee684092c38dd1f604c572506ada33238dd94fb0ac0220b06d4d82ead2cf31
+R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_LIBUNITY_SHA256=026219e392e0149df5db3d735feb45494e4a0bd5c5b1a06c7ac897b41b70c10b
+R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_LIBIL2CPP_SHA256=dc04ef3a374ec66694b0995641739bd0afed647b7b69885e7149627714d6dbd9
+R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_BURST_SHA256=16d75dfb13e9bf164272386a5b921b99d234d243d40e55f5f032d51bcdd61a78
+R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_METADATA_SHA256=18439f14aa30dfd5bb431492dfbd26537842e913d81501918187783915dfae25
+R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_RUNTIME_INITIALIZERS_SHA256='74c32559c9b9a69b0046c31c951776b674f2db2f90c6f22823d58544b303a8b3'
+R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_BOOT_CONFIG_SHA256=6917ffa9a14fa1e403239d1e67dc432a8b6537d2170f20d4911765a8d18458bf
+R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_MANIFEST_SHA256='cf31489f58697bbd62a8fb0c8e74ea853e0768d5e8597d18e8e9cb17c5abdeb4'
+R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_RESOURCES_SHA256='da396b3d4d70455c2ff6056e3bdd8408941357869170c275027b6da59b708bad'
+R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_UNITY_APP_GUID_SHA256=9891af2ce6855d56664b0984ed4007788c5ae2740cd3ee220a7f27d3b5656559
+R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_AA_CATALOG_SHA256='223346e45e8f73e4841e78b0ee14a604ec38b9f5efe6fe96fa7e51ba3810ccc4'
+R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_AA_SETTINGS_SHA256='d259404878b84a78aaf5a707cb502d578deb45d71e97756da1cb60b3c72cba43'
+R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_AA_ANDROID_SHARED_SHA256='1840c238092685bcc71253b935593f43d573de483b4e093edf2dbd0895f6a447'
+R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_AA_ANDROID_LOCALES_SHA256='89ea8715db3bcdbd1e7eda43b4020d6d5191b3956ef34d54ee689be49b0b2864'
+R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_AA_ANDROID_STRINGS_SHA256='579a72a24fce7d4ffacbdb2704747e40f1a48293b4c79d6d97f4ac5e717fedf2'
+R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_AA_LINK_SHA256='a323be92be133aaa07065d02829d5e91bd1984f6fc26a0af721941490f711615'
 R36S_COMPACT_ASTC_TEXTURE_UI222_20261118_140333_286_APK_NAME=R36S_Compact_DeviceGenerated_Release_ARM64_GLES3_20261118_140333_286.apk
 R36S_COMPACT_ASTC_TEXTURE_UI222_20261118_140333_286_APK_SHA256=d2c38e8d74401be00fa826d2d7b25a280e0f6989db89a2d63cf5e46deda0c663
 R36S_COMPACT_ASTC_TEXTURE_UI222_20261118_140333_286_APK_BYTES=66138480
@@ -1073,6 +1149,22 @@ for candidate in "${apk_candidates[@]}"; do
             matching_apks+=("$candidate")
             matching_families+=("portable-runtime-v2-r36s-compact-astc-texture-fontfix-20261208-173501-447")
             ;;
+        "$R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_APK_SHA256")
+            matching_apks+=("$candidate")
+            matching_families+=("portable-runtime-v2-r36s-compact-astc-texture-buttonhints-20261210-153726-368")
+            ;;
+        "$R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_APK_SHA256")
+            matching_apks+=("$candidate")
+            matching_families+=("portable-runtime-v2-r36s-compact-astc-texture-wizardnav-20261210-164436-119")
+            ;;
+        "$R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_APK_SHA256")
+            matching_apks+=("$candidate")
+            matching_families+=("portable-runtime-v2-r36s-compact-astc-texture-startplay-20261210-184113-013")
+            ;;
+        "$R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_APK_SHA256")
+            matching_apks+=("$candidate")
+            matching_families+=("portable-runtime-v2-r36s-compact-astc-texture-hintfix-20261210-202149-338")
+            ;;
         # UI222 has no arm on purpose: it repeats ui221's exact APK identity
         # (same sha256), so a second arm could never match.  Keeping the dead
         # arm made the family table look complete while one entry was
@@ -1238,6 +1330,22 @@ case "$ACTIVE_FAMILY" in
     portable-runtime-v2-r36s-compact-astc-texture-fontfix-20261208-173501-447)
         ACTIVE_APK_NAME=$R36S_COMPACT_ASTC_TEXTURE_FONTFIX_20261208_173501_447_APK_NAME
         ACTIVE_APK_SHA256=$R36S_COMPACT_ASTC_TEXTURE_FONTFIX_20261208_173501_447_APK_SHA256
+        ;;
+    portable-runtime-v2-r36s-compact-astc-texture-buttonhints-20261210-153726-368)
+        ACTIVE_APK_NAME=$R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_APK_NAME
+        ACTIVE_APK_SHA256=$R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_APK_SHA256
+        ;;
+    portable-runtime-v2-r36s-compact-astc-texture-wizardnav-20261210-164436-119)
+        ACTIVE_APK_NAME=$R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_APK_NAME
+        ACTIVE_APK_SHA256=$R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_APK_SHA256
+        ;;
+    portable-runtime-v2-r36s-compact-astc-texture-startplay-20261210-184113-013)
+        ACTIVE_APK_NAME=$R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_APK_NAME
+        ACTIVE_APK_SHA256=$R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_APK_SHA256
+        ;;
+    portable-runtime-v2-r36s-compact-astc-texture-hintfix-20261210-202149-338)
+        ACTIVE_APK_NAME=$R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_APK_NAME
+        ACTIVE_APK_SHA256=$R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_APK_SHA256
         ;;
     portable-rk3326-hybrid-nature-distance-tiers)
         ACTIVE_APK_NAME=$RK3326_HYBRID_NATURE_DISTANCE_TIERS_APK_NAME
@@ -2303,6 +2411,38 @@ compact_v2_addressables_valid()
             expected_strings=$R36S_COMPACT_ASTC_TEXTURE_FONTFIX_20261208_173501_447_AA_ANDROID_STRINGS_SHA256
             expected_link=$R36S_COMPACT_ASTC_TEXTURE_FONTFIX_20261208_173501_447_AA_LINK_SHA256
             ;;
+        portable-runtime-v2-r36s-compact-astc-texture-buttonhints-20261210-153726-368)
+            expected_catalog=$R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_AA_CATALOG_SHA256
+            expected_settings=$R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_AA_SETTINGS_SHA256
+            expected_shared=$R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_AA_ANDROID_SHARED_SHA256
+            expected_locales=$R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_AA_ANDROID_LOCALES_SHA256
+            expected_strings=$R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_AA_ANDROID_STRINGS_SHA256
+            expected_link=$R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_AA_LINK_SHA256
+            ;;
+        portable-runtime-v2-r36s-compact-astc-texture-wizardnav-20261210-164436-119)
+            expected_catalog=$R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_AA_CATALOG_SHA256
+            expected_settings=$R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_AA_SETTINGS_SHA256
+            expected_shared=$R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_AA_ANDROID_SHARED_SHA256
+            expected_locales=$R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_AA_ANDROID_LOCALES_SHA256
+            expected_strings=$R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_AA_ANDROID_STRINGS_SHA256
+            expected_link=$R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_AA_LINK_SHA256
+            ;;
+        portable-runtime-v2-r36s-compact-astc-texture-startplay-20261210-184113-013)
+            expected_catalog=$R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_AA_CATALOG_SHA256
+            expected_settings=$R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_AA_SETTINGS_SHA256
+            expected_shared=$R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_AA_ANDROID_SHARED_SHA256
+            expected_locales=$R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_AA_ANDROID_LOCALES_SHA256
+            expected_strings=$R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_AA_ANDROID_STRINGS_SHA256
+            expected_link=$R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_AA_LINK_SHA256
+            ;;
+        portable-runtime-v2-r36s-compact-astc-texture-hintfix-20261210-202149-338)
+            expected_catalog=$R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_AA_CATALOG_SHA256
+            expected_settings=$R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_AA_SETTINGS_SHA256
+            expected_shared=$R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_AA_ANDROID_SHARED_SHA256
+            expected_locales=$R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_AA_ANDROID_LOCALES_SHA256
+            expected_strings=$R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_AA_ANDROID_STRINGS_SHA256
+            expected_link=$R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_AA_LINK_SHA256
+            ;;
         *) return 1 ;;
     esac
 
@@ -2335,7 +2475,7 @@ compact_v2_addressables_valid()
 dfu_prepare_step game-data
 development_cooked_source=
 development_addressables_source=
-if [[ "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui322-20261128-082549-934 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui323-20261130-122042-597 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui324-20261130-133921-786 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui325-20261130-141836-360 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui326-20261130-153922-964 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui327-20261206-093943-301 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui328-20261206-112942-683 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui329-20261206-123810-137 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui330-20261206-135558-941 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui331-20261206-143335-140 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui332-20261206-160604-743 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui334-20261206-164417-542 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui335-20261206-173209-898 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-rdbbudget-20261208-143842-853 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-travelmap-20261208-161557-231 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-uifont-20261208-165437-188 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-fontfix-20261208-173501-447 ]]; then
+if [[ "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui322-20261128-082549-934 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui323-20261130-122042-597 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui324-20261130-133921-786 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui325-20261130-141836-360 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui326-20261130-153922-964 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui327-20261206-093943-301 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui328-20261206-112942-683 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui329-20261206-123810-137 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui330-20261206-135558-941 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui331-20261206-143335-140 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui332-20261206-160604-743 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui334-20261206-164417-542 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui335-20261206-173209-898 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-rdbbudget-20261208-143842-853 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-travelmap-20261208-161557-231 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-uifont-20261208-165437-188 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-fontfix-20261208-173501-447 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-buttonhints-20261210-153726-368 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-wizardnav-20261210-164436-119 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-startplay-20261210-184113-013 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-hintfix-20261210-202149-338 ]]; then
     development_cooked_source="$installed_app_assets/PortableCookedRuntime"
     if portable_cooked_directory_valid "$development_cooked_source"; then
         cooked_state=0
@@ -2577,7 +2717,7 @@ manifest_files_valid()
         return 1
     portable_cooked_runtime_acceptable \
         "$installed_app_assets/PortableCookedRuntime" || return 1
-    if [[ "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui322-20261128-082549-934 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui323-20261130-122042-597 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui324-20261130-133921-786 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui325-20261130-141836-360 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui326-20261130-153922-964 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui327-20261206-093943-301 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui328-20261206-112942-683 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui329-20261206-123810-137 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui330-20261206-135558-941 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui331-20261206-143335-140 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui332-20261206-160604-743 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui334-20261206-164417-542 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui335-20261206-173209-898 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-rdbbudget-20261208-143842-853 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-travelmap-20261208-161557-231 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-uifont-20261208-165437-188 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-fontfix-20261208-173501-447 ]]; then
+    if [[ "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui322-20261128-082549-934 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui323-20261130-122042-597 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui324-20261130-133921-786 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui325-20261130-141836-360 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui326-20261130-153922-964 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui327-20261206-093943-301 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui328-20261206-112942-683 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui329-20261206-123810-137 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui330-20261206-135558-941 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui331-20261206-143335-140 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui332-20261206-160604-743 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui334-20261206-164417-542 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui335-20261206-173209-898 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-rdbbudget-20261208-143842-853 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-travelmap-20261208-161557-231 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-uifont-20261208-165437-188 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-fontfix-20261208-173501-447 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-buttonhints-20261210-153726-368 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-wizardnav-20261210-164436-119 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-startplay-20261210-184113-013 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-hintfix-20261210-202149-338 ]]; then
         compact_v2_addressables_valid "$installed_app_assets/aa" || return 1
     elif [[ 0 == 1 ]]; then
         portable_development_addressables_valid \
@@ -3129,7 +3269,7 @@ if [[ 0 == 1 ]]; then
     emit 'addressables=preserved exact-qualified-external-tree-in-place'
     emit 'external-data=validated-in-place no-copy no-rename'
 fi
-if [[ "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui322-20261128-082549-934 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui323-20261130-122042-597 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui324-20261130-133921-786 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui325-20261130-141836-360 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui326-20261130-153922-964 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui327-20261206-093943-301 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui328-20261206-112942-683 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui329-20261206-123810-137 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui330-20261206-135558-941 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui331-20261206-143335-140 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui332-20261206-160604-743 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui334-20261206-164417-542 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui335-20261206-173209-898 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-rdbbudget-20261208-143842-853 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-travelmap-20261208-161557-231 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-uifont-20261208-165437-188 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-fontfix-20261208-173501-447 ]]; then
+if [[ "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui322-20261128-082549-934 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui323-20261130-122042-597 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui324-20261130-133921-786 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui325-20261130-141836-360 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui326-20261130-153922-964 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui327-20261206-093943-301 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui328-20261206-112942-683 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui329-20261206-123810-137 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui330-20261206-135558-941 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui331-20261206-143335-140 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui332-20261206-160604-743 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui334-20261206-164417-542 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui335-20261206-173209-898 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-rdbbudget-20261208-143842-853 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-travelmap-20261208-161557-231 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-uifont-20261208-165437-188 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-fontfix-20261208-173501-447 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-buttonhints-20261210-153726-368 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-wizardnav-20261210-164436-119 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-startplay-20261210-184113-013 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-hintfix-20261210-202149-338 ]]; then
     [[ ! -e "$stage_app_assets/PortableCookedRuntime" &&
        ! -L "$stage_app_assets/PortableCookedRuntime" ]] ||
         fail 'Compact V2 APK unexpectedly embeds PC-cooked runtime data'
@@ -8521,6 +8661,66 @@ elif [[ "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-fontfi
         [libmain.so]=$R36S_COMPACT_ASTC_TEXTURE_FONTFIX_20261208_173501_447_LIBMAIN_SHA256
         [libunity.so]=$R36S_COMPACT_ASTC_TEXTURE_FONTFIX_20261208_173501_447_LIBUNITY_SHA256
     )
+elif [[ "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-buttonhints-20261210-153726-368 ]]; then
+    expected_metadata_hash=$R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_METADATA_SHA256
+    expected_runtime_initializers_hash=$R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_RUNTIME_INITIALIZERS_SHA256
+    expected_boot_config_hash=$R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_BOOT_CONFIG_SHA256
+    expected_manifest_hash=$R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_MANIFEST_SHA256
+    expected_resources_hash=$R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_RESOURCES_SHA256
+    expected_unity_app_guid_hash=$R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_UNITY_APP_GUID_SHA256
+    require_runtime_cooker_poc_owner=1
+    require_array_optimization_manager_owner=1
+    declare -A expected_library_hashes=(
+        [lib_burst_generated.so]=$R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_BURST_SHA256
+        [libil2cpp.so]=$R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_LIBIL2CPP_SHA256
+        [libmain.so]=$R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_LIBMAIN_SHA256
+        [libunity.so]=$R36S_COMPACT_ASTC_TEXTURE_BUTTONHINTS_20261210_153726_368_LIBUNITY_SHA256
+    )
+elif [[ "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-wizardnav-20261210-164436-119 ]]; then
+    expected_metadata_hash=$R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_METADATA_SHA256
+    expected_runtime_initializers_hash=$R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_RUNTIME_INITIALIZERS_SHA256
+    expected_boot_config_hash=$R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_BOOT_CONFIG_SHA256
+    expected_manifest_hash=$R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_MANIFEST_SHA256
+    expected_resources_hash=$R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_RESOURCES_SHA256
+    expected_unity_app_guid_hash=$R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_UNITY_APP_GUID_SHA256
+    require_runtime_cooker_poc_owner=1
+    require_array_optimization_manager_owner=1
+    declare -A expected_library_hashes=(
+        [lib_burst_generated.so]=$R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_BURST_SHA256
+        [libil2cpp.so]=$R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_LIBIL2CPP_SHA256
+        [libmain.so]=$R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_LIBMAIN_SHA256
+        [libunity.so]=$R36S_COMPACT_ASTC_TEXTURE_WIZARDNAV_20261210_164436_119_LIBUNITY_SHA256
+    )
+elif [[ "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-startplay-20261210-184113-013 ]]; then
+    expected_metadata_hash=$R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_METADATA_SHA256
+    expected_runtime_initializers_hash=$R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_RUNTIME_INITIALIZERS_SHA256
+    expected_boot_config_hash=$R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_BOOT_CONFIG_SHA256
+    expected_manifest_hash=$R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_MANIFEST_SHA256
+    expected_resources_hash=$R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_RESOURCES_SHA256
+    expected_unity_app_guid_hash=$R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_UNITY_APP_GUID_SHA256
+    require_runtime_cooker_poc_owner=1
+    require_array_optimization_manager_owner=1
+    declare -A expected_library_hashes=(
+        [lib_burst_generated.so]=$R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_BURST_SHA256
+        [libil2cpp.so]=$R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_LIBIL2CPP_SHA256
+        [libmain.so]=$R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_LIBMAIN_SHA256
+        [libunity.so]=$R36S_COMPACT_ASTC_TEXTURE_STARTPLAY_20261210_184113_013_LIBUNITY_SHA256
+    )
+elif [[ "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-hintfix-20261210-202149-338 ]]; then
+    expected_metadata_hash=$R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_METADATA_SHA256
+    expected_runtime_initializers_hash=$R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_RUNTIME_INITIALIZERS_SHA256
+    expected_boot_config_hash=$R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_BOOT_CONFIG_SHA256
+    expected_manifest_hash=$R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_MANIFEST_SHA256
+    expected_resources_hash=$R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_RESOURCES_SHA256
+    expected_unity_app_guid_hash=$R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_UNITY_APP_GUID_SHA256
+    require_runtime_cooker_poc_owner=1
+    require_array_optimization_manager_owner=1
+    declare -A expected_library_hashes=(
+        [lib_burst_generated.so]=$R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_BURST_SHA256
+        [libil2cpp.so]=$R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_LIBIL2CPP_SHA256
+        [libmain.so]=$R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_LIBMAIN_SHA256
+        [libunity.so]=$R36S_COMPACT_ASTC_TEXTURE_HINTFIX_20261210_202149_338_LIBUNITY_SHA256
+    )
 elif [[ 0 == 1 ]]; then
     expected_metadata_hash=$R36S_COMPACT_ASTC_TEXTURE_UI296_20261124_172147_184_METADATA_SHA256
     expected_runtime_initializers_hash=$R36S_COMPACT_ASTC_TEXTURE_UI296_20261124_172147_184_RUNTIME_INITIALIZERS_SHA256
@@ -9377,7 +9577,7 @@ if [[ "$require_array_optimization_manager_owner" -eq 1 ]]; then
         done
         emit 'compact-v2-full-manager=PASS device-array-and-far-shared-cache-actions-present'
     fi
-    if [[ "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui322-20261128-082549-934 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui323-20261130-122042-597 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui324-20261130-133921-786 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui325-20261130-141836-360 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui326-20261130-153922-964 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui327-20261206-093943-301 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui328-20261206-112942-683 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui329-20261206-123810-137 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui330-20261206-135558-941 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui331-20261206-143335-140 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui332-20261206-160604-743 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui334-20261206-164417-542 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui335-20261206-173209-898 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-rdbbudget-20261208-143842-853 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-travelmap-20261208-161557-231 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-uifont-20261208-165437-188 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-fontfix-20261208-173501-447 ]]; then
+    if [[ "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui322-20261128-082549-934 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui323-20261130-122042-597 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui324-20261130-133921-786 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui325-20261130-141836-360 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui326-20261130-153922-964 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui327-20261206-093943-301 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui328-20261206-112942-683 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui329-20261206-123810-137 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui330-20261206-135558-941 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui331-20261206-143335-140 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui332-20261206-160604-743 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui334-20261206-164417-542 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-ui335-20261206-173209-898 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-rdbbudget-20261208-143842-853 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-travelmap-20261208-161557-231 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-uifont-20261208-165437-188 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-fontfix-20261208-173501-447 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-buttonhints-20261210-153726-368 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-wizardnav-20261210-164436-119 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-startplay-20261210-184113-013 || "$ACTIVE_FAMILY" == portable-runtime-v2-r36s-compact-astc-texture-hintfix-20261210-202149-338 ]]; then
         for marker in 'Device Array preparation' 'FAR shared-cache preparation' \
             TryStartArrayJob TryStartFarJob TryStartFarConditionRangeJob \
             'traversal=RMB-major' 'sourceEpoch=' get_OwnsStartupInterface; do

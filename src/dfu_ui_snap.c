@@ -2,6 +2,7 @@
 
 #include "dfu_ui_snap.h"
 
+#include "dfu_travel_region_points.h"
 #include "dfu_diagnostics.h"
 #include "dfu_input_failure_diagnostics.h"
 #include "dfu_loader.h"
@@ -143,6 +144,13 @@ typedef struct snap_rect_value {
     float height;
 } snap_rect_value;
 
+typedef struct snap_color_value {
+    float r;
+    float g;
+    float b;
+    float a;
+} snap_color_value;
+
 typedef struct snap_target_metadata {
     void *listbox;
     int32_t list_index;
@@ -160,6 +168,10 @@ typedef struct snap_walk {
     int listbox_invalid;
     unsigned visited;
     int overflow;
+    /* Wizard/Advanced-only admission of Checkbox/HorizontalSlider targets.
+     * Set per-walk by the generic D-pad path; every other collector caller
+     * leaves it zero, so those windows can never gain such targets. */
+    int admit_controls;
 } snap_walk;
 
 typedef struct snap_pointer_clear_walk {
@@ -2341,6 +2353,38 @@ static const snap_owner_hook_profile snap_owner_hook_profiles[] = {
         snap_owner_on_gui_guard_ui326_20261130,
         snap_owner_listbox_draw_guard_ui326_20261130,
     },
+    /* Context button hints pass. */
+    {
+        "4c7f43db104af97a4cc866cc2e247caf5aa02c5b",
+        UINT64_C(0x220d4f8),
+        UINT64_C(0x2364ae8),
+        snap_owner_on_gui_guard_ui326_20261130,
+        snap_owner_listbox_draw_guard_ui326_20261130,
+    },
+    /* Wizard navigation and larger-hint pass. */
+    {
+        "20abf3e8a1d9b8a86db3a09489ff479da1d5a723",
+        UINT64_C(0x220d350),
+        UINT64_C(0x2364ab8),
+        snap_owner_on_gui_guard_ui326_20261130,
+        snap_owner_listbox_draw_guard_ui326_20261130,
+    },
+    /* Start-as-Play, hint-free wizard/Advanced, focus wash, L1/R1 tabs. */
+    {
+        "188021addc3510639433572f8dd5679dce4303e2",
+        UINT64_C(0x220d3a8),
+        UINT64_C(0x2364f24),
+        snap_owner_on_gui_guard_ui326_20261130,
+        snap_owner_listbox_draw_guard_ui326_20261130,
+    },
+    /* Hint text corrections and wizard/Advanced wash removal. */
+    {
+        "bc2724740ac5c569353647fc0e8a17fe58f813be",
+        UINT64_C(0x220d3c8),
+        UINT64_C(0x2364eec),
+        snap_owner_on_gui_guard_ui326_20261130,
+        snap_owner_listbox_draw_guard_ui326_20261130,
+    },
     /* Buffered FAR index */
     {
         "56e382edf369c08025cef0db6e4d5379301bb795",
@@ -4140,6 +4184,39 @@ static int snap_read_rect(dfu_osk *owner, void *method, void *object,
     return 1;
 }
 
+static int snap_read_color(dfu_osk *owner, void *method, void *object,
+                           snap_color_value *color)
+{
+    void *boxed;
+    void *unboxed;
+    int ok;
+
+    if (!color)
+        return 0;
+    boxed = snap_invoke(owner, method, object, NULL, &ok);
+    if (!ok || !boxed || !owner->api.object_unbox)
+        return 0;
+    unboxed = owner->api.object_unbox(boxed);
+    if (!unboxed)
+        return 0;
+    memcpy(color, unboxed, sizeof(*color));
+    return isfinite(color->r) && isfinite(color->g) && isfinite(color->b) &&
+           isfinite(color->a);
+}
+
+static int snap_write_color(dfu_osk *owner, void *method, void *object,
+                            const snap_color_value *color)
+{
+    void *parameters[1];
+    int ok;
+
+    if (!owner || !method || !object || !color)
+        return 0;
+    parameters[0] = (void *)color;
+    (void)snap_invoke(owner, method, object, parameters, &ok);
+    return ok;
+}
+
 static int snap_read_i32_field(dfu_osk *owner, void *object, void *field,
                                int32_t *value)
 {
@@ -4163,12 +4240,77 @@ static int snap_read_bool_field(dfu_osk *owner, void *object, void *field,
     return 1;
 }
 
+static int snap_read_vector2_field(dfu_osk *owner, void *object, void *field,
+                                   snap_vector2 *value)
+{
+    if (!owner || !object || !field || !value ||
+        !owner->api.field_get_value)
+        return 0;
+    memset(value, 0, sizeof(*value));
+    owner->api.field_get_value(object, field, value);
+    return isfinite(value->x) && isfinite(value->y);
+}
+
 static int snap_offset(uint32_t offset, uint32_t *destination)
 {
     if (!destination || offset == UINT32_MAX || offset > UINT32_C(0x00100000))
         return 0;
     *destination = offset;
     return 1;
+}
+
+/* Optional wizard/advanced handles.  Kept out of the mandatory gate so a
+ * payload without them still configures, but re-tried on later resolve
+ * calls if an early attempt latched NULL (configured is a one-way latch
+ * for the mandatory set). */
+static void snap_resolve_wizard_handles(dfu_ui_snap *state, dfu_osk *owner,
+                                        const char *ui_namespace)
+{
+    state->checkbox_class = owner->api.class_from_name(
+        owner->image, ui_namespace, "Checkbox");
+    state->horizontal_slider_class = owner->api.class_from_name(
+        owner->image, ui_namespace, "HorizontalSlider");
+    state->setup_wizard_window_class = owner->api.class_from_name(
+        owner->image, "DaggerfallWorkshop.Game.UserInterfaceWindows",
+        "DaggerfallUnitySetupGameWizard");
+    state->advanced_settings_window_class = owner->api.class_from_name(
+        owner->image, "DaggerfallWorkshop.Game.UserInterfaceWindows",
+        "AdvancedSettingsWindow");
+    state->setup_wizard_resolution_list_field =
+        state->setup_wizard_window_class
+        ? owner->api.class_get_field_from_name(
+              state->setup_wizard_window_class, "resolutionList")
+        : NULL;
+    state->setup_wizard_quality_list_field =
+        state->setup_wizard_window_class
+        ? owner->api.class_get_field_from_name(
+              state->setup_wizard_window_class, "qualityList")
+        : NULL;
+    state->setup_wizard_test_button_field =
+        state->setup_wizard_window_class
+        ? owner->api.class_get_field_from_name(
+              state->setup_wizard_window_class, "testOrConfirmButton")
+        : NULL;
+    state->slider_get_value_method = state->horizontal_slider_class
+        ? owner->api.class_get_method_from_name(
+              state->horizontal_slider_class, "get_Value", 0)
+        : NULL;
+    state->slider_set_value_method = state->horizontal_slider_class
+        ? owner->api.class_get_method_from_name(
+              state->horizontal_slider_class, "set_Value", 1)
+        : NULL;
+    state->slider_scroll_field = state->horizontal_slider_class
+        ? owner->api.class_get_field_from_name(
+              state->horizontal_slider_class, "scrollIndex")
+        : NULL;
+    state->slider_total_field = state->horizontal_slider_class
+        ? owner->api.class_get_field_from_name(
+              state->horizontal_slider_class, "totalUnits")
+        : NULL;
+    state->slider_display_field = state->horizontal_slider_class
+        ? owner->api.class_get_field_from_name(
+              state->horizontal_slider_class, "displayUnits")
+        : NULL;
 }
 
 static int snap_resolve(dfu_ui_snap *state)
@@ -4179,8 +4321,13 @@ static int snap_resolve(dfu_ui_snap *state)
 
     if (!state || !state->owner)
         return 0;
-    if (state->configured)
+    if (state->configured) {
+        if (!state->checkbox_class || !state->horizontal_slider_class ||
+            !state->setup_wizard_window_class ||
+            !state->advanced_settings_window_class)
+            snap_resolve_wizard_handles(state, state->owner, ui_namespace);
         return 1;
+    }
     if (state->resolve_attempts >= DFU_UI_SNAP_MAX_RESOLVE_ATTEMPTS)
         return 0;
     ++state->resolve_attempts;
@@ -4239,6 +4386,9 @@ static int snap_resolve(dfu_ui_snap *state)
     state->message_box_class = owner->api.class_from_name(
         owner->image, "DaggerfallWorkshop.Game.UserInterfaceWindows",
         "DaggerfallMessageBox");
+    state->race_select_window_class = owner->api.class_from_name(
+        owner->image, "DaggerfallWorkshop.Game.UserInterfaceWindows",
+        "CreateCharRaceSelect");
     state->message_box_click_anywhere_field = state->message_box_class
         ? owner->api.class_get_field_from_name(state->message_box_class,
                                                "clickAnywhereToClose")
@@ -4311,6 +4461,14 @@ static int snap_resolve(dfu_ui_snap *state)
     state->component_name_method = state->component_class
         ? owner->api.class_get_method_from_name(state->component_class,
                                                  "get_Name", 0)
+        : NULL;
+    state->component_mouse_over_bg_get_method = state->component_class
+        ? owner->api.class_get_method_from_name(
+              state->component_class, "get_MouseOverBackgroundColor", 0)
+        : NULL;
+    state->component_mouse_over_bg_set_method = state->component_class
+        ? owner->api.class_get_method_from_name(
+              state->component_class, "set_MouseOverBackgroundColor", 1)
         : NULL;
     /* These fields are consumed by BaseScreenComponent.Update().  They are
      * optional for older owner builds, but when present let the modal
@@ -4566,6 +4724,7 @@ static int snap_resolve(dfu_ui_snap *state)
         ? owner->api.class_get_method_from_name(
               state->component_class, "TriggerMouseClick", 0)
         : NULL;
+    snap_resolve_wizard_handles(state, owner, ui_namespace);
     state->automap_move_forward_method = state->automap_window_class
         ? owner->api.class_get_method_from_name(
               state->automap_window_class, "ActionMoveForward", 0)
@@ -4663,6 +4822,58 @@ static int snap_resolve(dfu_ui_snap *state)
     state->travel_map_index_field = state->travel_map_window_class
         ? owner->api.class_get_field_from_name(state->travel_map_window_class,
                                                "mapIndex")
+        : NULL;
+    state->travel_filter_dungeons_field = state->travel_map_window_class
+        ? owner->api.class_get_field_from_name(
+              state->travel_map_window_class, "filterDungeons")
+        : NULL;
+    state->travel_filter_temples_field = state->travel_map_window_class
+        ? owner->api.class_get_field_from_name(
+              state->travel_map_window_class, "filterTemples")
+        : NULL;
+    state->travel_filter_homes_field = state->travel_map_window_class
+        ? owner->api.class_get_field_from_name(state->travel_map_window_class,
+                                               "filterHomes")
+        : NULL;
+    state->travel_filter_towns_field = state->travel_map_window_class
+        ? owner->api.class_get_field_from_name(state->travel_map_window_class,
+                                               "filterTowns")
+        : NULL;
+    state->travel_identifying_field = state->travel_map_window_class
+        ? owner->api.class_get_field_from_name(state->travel_map_window_class,
+                                               "identifying")
+        : NULL;
+    state->travel_finding_location_field = state->travel_map_window_class
+        ? owner->api.class_get_field_from_name(
+              state->travel_map_window_class, "findingLocation")
+        : NULL;
+    state->travel_zoom_offset_field = state->travel_map_window_class
+        ? owner->api.class_get_field_from_name(state->travel_map_window_class,
+                                               "zoomOffset")
+        : NULL;
+    state->travel_zoomfactor_field = state->travel_map_window_class
+        ? owner->api.class_get_field_from_name(state->travel_map_window_class,
+                                               "zoomfactor")
+        : NULL;
+    state->travel_reveal_field = state->travel_map_window_class
+        ? owner->api.class_get_field_from_name(
+              state->travel_map_window_class, "revealUndiscoveredLocations")
+        : NULL;
+    state->game_manager_class = owner->api.class_from_name(
+        owner->image, "DaggerfallWorkshop.Game", "GameManager");
+    state->game_manager_instance_method = state->game_manager_class
+        ? owner->api.class_get_method_from_name(state->game_manager_class,
+                                                "get_Instance", 0)
+        : NULL;
+    state->game_manager_player_gps_method = state->game_manager_class
+        ? owner->api.class_get_method_from_name(state->game_manager_class,
+                                                "get_PlayerGPS", 0)
+        : NULL;
+    state->player_gps_class = owner->api.class_from_name(
+        owner->image, "DaggerfallWorkshop", "PlayerGPS");
+    state->player_gps_has_discovered_method = state->player_gps_class
+        ? owner->api.class_get_method_from_name(state->player_gps_class,
+                                                "HasDiscoveredLocation", 1)
         : NULL;
     state->fast_travel_begin_method = state->fast_travel_popup_class
         ? owner->api.class_get_method_from_name(
@@ -5000,6 +5211,58 @@ static int snap_component_is_listbox(dfu_ui_snap *state, void *component)
         return 0;
     klass = state->owner->api.object_get_class(component);
     return klass == state->listbox_class;
+}
+
+static int snap_component_is_checkbox(dfu_ui_snap *state, void *component)
+{
+    void *klass;
+
+    if (!state || !state->owner || !component || !state->checkbox_class ||
+        !state->owner->api.object_get_class)
+        return 0;
+    klass = state->owner->api.object_get_class(component);
+    return klass == state->checkbox_class;
+}
+
+static int snap_component_is_slider(dfu_ui_snap *state, void *component)
+{
+    void *klass;
+
+    if (!state || !state->owner || !component ||
+        !state->horizontal_slider_class ||
+        !state->owner->api.object_get_class)
+        return 0;
+    klass = state->owner->api.object_get_class(component);
+    return klass == state->horizontal_slider_class;
+}
+
+/* The Setup Wizard and Advanced Settings windows are the only surfaces
+ * allowed to admit Checkbox/HorizontalSlider targets into the generic
+ * walker.  Exact class identity only; unresolved classes fail closed. */
+static int snap_wizard_controls_window_is(dfu_ui_snap *state, void *window)
+{
+    void *klass;
+
+    if (!state || !state->owner || !window ||
+        !state->owner->api.object_get_class)
+        return 0;
+    klass = state->owner->api.object_get_class(window);
+    if (!klass)
+        return 0;
+    return (state->setup_wizard_window_class &&
+            klass == state->setup_wizard_window_class) ||
+           (state->advanced_settings_window_class &&
+            klass == state->advanced_settings_window_class);
+}
+
+static int snap_setup_wizard_window_is(dfu_ui_snap *state, void *window)
+{
+    if (!state || !state->owner || !window ||
+        !state->setup_wizard_window_class ||
+        !state->owner->api.object_get_class)
+        return 0;
+    return state->owner->api.object_get_class(window) ==
+           state->setup_wizard_window_class;
 }
 
 /* A ListBox is admitted as a standard controller list only when the complete
@@ -5361,7 +5624,10 @@ static void snap_collect_panel(dfu_ui_snap *state, void *panel,
                                    component, &rect)) {
             continue;
         }
-        if (snap_component_is_button(state, component))
+        if (snap_component_is_button(state, component) ||
+            (walk->admit_controls &&
+             (snap_component_is_checkbox(state, component) ||
+              snap_component_is_slider(state, component))))
             snap_add_target(walk, (uintptr_t)component, &rect, usable, NULL,
                             -1, 0);
         else if (snap_component_is_listbox(state, component))
@@ -6099,6 +6365,51 @@ int dfu_ui_snap_handle_automap_button(dfu_ui_snap *state, unsigned button,
     return 1;
 }
 
+/* The NativePanel is the first ParentPanel component whose exact class
+ * is Panel (Component[0] is the ParentPanel Outline). */
+static void *snap_find_native_panel(dfu_ui_snap *state, void *panel)
+{
+    void *components;
+    void *boxed_count;
+    int32_t count = 0;
+    int ok;
+
+    if (!state || !state->owner || !panel ||
+        !state->panel_components_method || !state->collection_count_method ||
+        !state->collection_item_method || !state->panel_class ||
+        !state->owner->api.object_get_class)
+        return NULL;
+    components = snap_invoke(state->owner, state->panel_components_method,
+                             panel, NULL, &ok);
+    if (!ok || !components)
+        return NULL;
+    boxed_count = snap_invoke(state->owner, state->collection_count_method,
+                              components, NULL, &ok);
+    if (!ok || !boxed_count || !state->owner->api.object_unbox)
+        return NULL;
+    {
+        void *unboxed_count = state->owner->api.object_unbox(boxed_count);
+
+        if (!unboxed_count)
+            return NULL;
+        memcpy(&count, unboxed_count, sizeof(count));
+    }
+    for (int32_t component_index = 0; component_index < count;
+         ++component_index) {
+        void *parameters[1] = { &component_index };
+        void *candidate = snap_invoke(state->owner,
+                                      state->collection_item_method,
+                                      components, parameters, &ok);
+
+        if (!ok || !candidate)
+            break;
+        if (state->owner->api.object_get_class(candidate) ==
+            state->panel_class)
+            return candidate;
+    }
+    return NULL;
+}
+
 static int snap_travel_map_window(
     dfu_ui_snap *state, dfu_osk_ui_pointer_contract *contract,
     void **window, void **panel, dfu_ui_snap_rect *usable)
@@ -6150,6 +6461,12 @@ static void snap_travel_map_forget_window(dfu_ui_snap *state)
     state->travel_map_zoomed = 0;
     state->travel_map_selected_region = -1;
     state->travel_map_index = -1;
+    state->travel_map_current_region = -1;
+    state->travel_map_parked_valid = 0;
+    state->travel_region_current_pixel_id = -1;
+    state->travel_region_parked_region = -1;
+    state->travel_region_parked_map_index = -1;
+    state->travel_region_parked_valid = 0;
     snap_travel_map_clear_right(state);
     state->travel_map_right_fenced = 0;
 }
@@ -6219,6 +6536,115 @@ static void snap_travel_map_observe_window(dfu_ui_snap *state)
     state->travel_map_zoomed = zoomed;
     state->travel_map_selected_region = selected_region;
     state->travel_map_index = map_index;
+}
+
+/* Identify the TravelMap I'M AT / FIND button in a fresh walk by its
+ * NativePanel-local centre: find (25.5,180.5), at (25.5,191.5) in the
+ * 320x200 panel.  Exactly one match is required. */
+static int snap_travelmap_target_button(dfu_ui_snap *state, void *panel,
+                                        const dfu_ui_snap_rect *usable,
+                                        int find, void **button_out)
+{
+    dfu_ui_snap_rect native_rect;
+    void *native_panel;
+    snap_walk walk;
+    float scale_x;
+    float scale_y;
+    float want_cx;
+    float want_cy;
+    int matches = 0;
+
+    if (!state || !panel || !usable || !button_out ||
+        !state->component_rectangle_method)
+        return 0;
+    *button_out = NULL;
+    native_panel = snap_find_native_panel(state, panel);
+    if (!native_panel ||
+        !snap_read_rect(state->owner, state->component_rectangle_method,
+                        native_panel, &native_rect) ||
+        native_rect.width <= 0.0f || native_rect.height <= 0.0f)
+        return 0;
+    scale_x = native_rect.width / 320.0f;
+    scale_y = native_rect.height / 200.0f;
+    want_cx = native_rect.x + 25.5f * scale_x;
+    want_cy = native_rect.y + (find ? 180.5f : 191.5f) * scale_y;
+    memset(&walk, 0, sizeof(walk));
+    snap_collect_panel(state, panel, usable, 0, &walk);
+    if (walk.overflow)
+        return 0;
+    for (size_t index = 0; index < walk.target_count; ++index) {
+        const dfu_ui_snap_rect *rect = &walk.targets[index].rect;
+
+        if (fabsf(rect->x + rect->width * 0.5f - want_cx) <=
+                3.0f * scale_x &&
+            fabsf(rect->y + rect->height * 0.5f - want_cy) <=
+                3.0f * scale_y &&
+            rect->width >= 39.0f * scale_x &&
+            rect->width <= 51.0f * scale_x &&
+            rect->height <= 13.0f * scale_y) {
+            *button_out = (void *)(uintptr_t)walk.targets[index].identity;
+            ++matches;
+        }
+    }
+    return matches == 1;
+}
+
+/* Physical X activates I'M AT and physical Start activates FIND while
+ * the Travel Map is topmost (both world and region states).  Owned
+ * before dispatch so the press is consumed fail-closed: Start must
+ * never fall through to the guest Escape/back-close path, and the
+ * FIND popup's OSK keeps the button while visible (graphics OSK gate
+ * runs upstream).  A disabled FIND (world view) is a consumed no-op. */
+int dfu_ui_snap_handle_travelmap_button(dfu_ui_snap *state, unsigned button,
+                                        int down)
+{
+    unsigned bit;
+    dfu_osk_ui_pointer_contract contract;
+    dfu_ui_snap_rect usable;
+    void *window = NULL;
+    void *panel = NULL;
+    void *target = NULL;
+    int find;
+    int ok;
+
+    if (!state || (button != DFU_UI_SNAP_BUTTON_X &&
+                   button != DFU_UI_SNAP_BUTTON_START))
+        return 0;
+    bit = 1u << button;
+    if ((state->travelmap_button_owned_mask & bit) != 0u) {
+        if (!down) {
+            state->travelmap_button_owned_mask &= ~bit;
+            state->travelmap_button_level_mask &= ~bit;
+        }
+        return 1;
+    }
+    if (!down) {
+        state->travelmap_button_level_mask &= ~bit;
+        return 0;
+    }
+    if (!state->controller_mode || !state->owner ||
+        dfu_osk_is_visible(state->owner) || !snap_resolve(state))
+        return 0;
+    snap_travel_map_observe_window(state);
+    if ((state->travelmap_button_level_mask & bit) != 0u)
+        return state->travel_map_window != NULL;
+    state->travelmap_button_level_mask |= bit;
+    if (!state->travel_map_window)
+        return 0;
+    if (!snap_travel_map_window(state, &contract, &window, &panel,
+                                &usable) ||
+        window != state->travel_map_window)
+        return 0;
+    state->travelmap_button_owned_mask |= bit;
+    find = button == DFU_UI_SNAP_BUTTON_START;
+    if (state->component_trigger_mouse_click_method &&
+        snap_travelmap_target_button(state, panel, &usable, find,
+                                     &target) &&
+        target && snap_component_is_button(state, target))
+        (void)snap_invoke(state->owner,
+                          state->component_trigger_mouse_click_method,
+                          target, NULL, &ok);
+    return 1;
 }
 
 static int snap_fast_travel_window(
@@ -6446,6 +6872,27 @@ int dfu_ui_snap_handle_travel_map_axis(dfu_ui_snap *state, unsigned axis,
 int dfu_ui_snap_travel_map_zoomed(const dfu_ui_snap *state)
 {
     return state && state->travel_map_window && state->travel_map_zoomed;
+}
+
+/* Fallback cursor source for pointer activation when the owner pointer
+ * contract is temporarily unavailable (managed UsingController flips
+ * off on synthetic-mouse delta frames).  The live cursor is the last
+ * position snap itself wrote and verified, in bottom-left surface
+ * coordinates; surface dims come from the OSK surface contract, which
+ * does not require UsingController. */
+int dfu_ui_snap_get_live_cursor(const dfu_ui_snap *state, float *x, float *y,
+                                int *surface_width, int *surface_height)
+{
+    if (!state || !x || !y || !surface_width || !surface_height ||
+        !state->live_cursor_valid || !state->owner ||
+        !dfu_osk_get_ui_surface_contract(state->owner, surface_width,
+                                         surface_height) ||
+        *surface_width <= 0 || *surface_height <= 0 ||
+        !isfinite(state->live_cursor_x) || !isfinite(state->live_cursor_y))
+        return 0;
+    *x = state->live_cursor_x;
+    *y = state->live_cursor_y;
+    return 1;
 }
 
 int dfu_ui_snap_travel_map_pan_requested(const dfu_ui_snap *state)
@@ -7032,14 +7479,34 @@ void dfu_ui_snap_note_button_state(dfu_ui_snap *state, unsigned button,
         state->standard_list_probe_armed = 1;
 #endif
     was_character_child = state->character_sheet_child_active;
-    if (down)
-        state->input_down_mask |= bit;
-    else
-        state->input_down_mask &= ~bit;
-    snap_observe_modal_window(state);
-    if (state->controller_mode && state->owner &&
-        !dfu_osk_is_visible(state->owner))
-        snap_character_observe_window(state);
+    /* A fresh physical A press never inherits fences left over from a
+     * previous press (an up consumed by a sibling handler used to leave
+     * one latch armed and eat the next press: close/reopen needed two
+     * taps).  Fences are per-press; poll-level repeats of the same held
+     * press keep theirs because the level bit is already set.  The clear
+     * is applied AFTER the observers below: the modal observer can
+     * re-arm the parent fence on this very note when the held level bit
+     * was just set, which would otherwise eat the fresh press. */
+    {
+        int fresh_physical_a =
+            down && button == (unsigned)DFU_UI_SNAP_BUTTON_A &&
+            (state->input_down_mask & bit) == 0u;
+
+        if (down)
+            state->input_down_mask |= bit;
+        else
+            state->input_down_mask &= ~bit;
+        snap_observe_modal_window(state);
+        if (state->controller_mode && state->owner &&
+            !dfu_osk_is_visible(state->owner))
+            snap_character_observe_window(state);
+        if (fresh_physical_a) {
+            state->modal_blocked_mask &= ~bit;
+            state->confirmation_owned_mask &=
+                ~DFU_UI_SNAP_CONFIRMATION_A_MASK;
+            state->character_sheet_return_blocked_mask &= ~bit;
+        }
+    }
     if (!down && was_character_child &&
         state->character_sheet_return_pending)
         state->character_sheet_return_blocked_mask |= bit;
@@ -7089,6 +7556,10 @@ int dfu_ui_snap_consume_modal_button(dfu_ui_snap *state, unsigned button,
         if (!down)
             state->character_sheet_return_blocked_mask &= ~bit;
     }
+    /* This up ends the physical press: retire the sibling confirmation
+     * latch too, or it survives shadowed and eats the next fresh press. */
+    if (!down)
+        state->confirmation_owned_mask &= ~bit;
     if (!consumed)
         return 0;
     if (!down && button == 0u)
@@ -11641,6 +12112,8 @@ void dfu_ui_snap_cancel_modal(dfu_ui_snap *state)
     state->automap_owned_mask = 0;
     snap_automap_forget_window(state);
     snap_travel_map_forget_window(state);
+    state->travelmap_button_level_mask = 0u;
+    state->travelmap_button_owned_mask = 0u;
     snap_fast_travel_forget_window(state);
     state->fast_travel_stick_level_mask = 0u;
     state->owned_dpad_mask = 0;
@@ -11857,6 +12330,7 @@ static int snap_window_has_dedicated_owner(dfu_ui_snap *state, void *window)
         klass == state->item_maker_window_class ||
         klass == state->trade_window_class ||
         klass == state->tavern_window_class ||
+        klass == state->setup_wizard_window_class ||
         klass == state->list_picker_window_class)
         return 1;
     for (unsigned index = 0; index < DFU_UI_SNAP_NPC_CHOICE_OWNER_COUNT;
@@ -12153,6 +12627,683 @@ static void snap_single_list_note_cursor_moved(dfu_ui_snap *state)
     }
 }
 
+/* Slider edit-mode indication: BaseScreenComponent draws its
+ * MouseOverBackgroundColor as a filled rect behind the component while
+ * the (parked) cursor is over it.  On edit entry we save the slider's
+ * current wash colour, paint a strong burgundy one (contrasts with the
+ * yellow thumb), and restore the saved
+ * colour on every exit path, so the box exists exactly while editing
+ * and the owner's own focus wash (where present) survives untouched. */
+static void snap_slider_edit_restore_highlight(dfu_ui_snap *state)
+{
+    snap_color_value color;
+
+    if (!state || !state->slider_edit_highlight_applied)
+        return;
+    state->slider_edit_highlight_applied = 0;
+    if (!state->slider_edit_component ||
+        !state->component_mouse_over_bg_set_method)
+        return;
+    if (state->slider_edit_saved_color_valid)
+        memcpy(&color, state->slider_edit_saved_color, sizeof(color));
+    else
+        memset(&color, 0, sizeof(color));
+    (void)snap_write_color(state->owner,
+                           state->component_mouse_over_bg_set_method,
+                           state->slider_edit_component, &color);
+}
+
+static void snap_slider_edit_end(dfu_ui_snap *state)
+{
+    if (!state)
+        return;
+    snap_slider_edit_restore_highlight(state);
+    state->slider_edit_active = 0;
+    state->slider_edit_component = NULL;
+    state->slider_edit_saved_color_valid = 0;
+}
+
+/* The owner builds (419+) paint a light focus wash on wizard/Advanced
+ * controls; the parked controller cursor already shows focus, so strip
+ * the wash colour from every collected control on DPad presses.  The
+ * slider edit highlight uses the same property at runtime and is
+ * unaffected (it is applied after this strip on A entry). */
+static void snap_strip_wizard_focus_wash(dfu_ui_snap *state,
+                                         const snap_walk *walk)
+{
+    snap_color_value clear_color = { 0.0f, 0.0f, 0.0f, 0.0f };
+    snap_color_value current;
+
+    if (!state || !walk || !state->owner ||
+        !state->component_mouse_over_bg_get_method ||
+        !state->component_mouse_over_bg_set_method)
+        return;
+    for (size_t index = 0; index < walk->target_count; ++index) {
+        void *component = (void *)(uintptr_t)walk->targets[index].identity;
+
+        if (!component)
+            continue;
+        if (snap_read_color(state->owner,
+                            state->component_mouse_over_bg_get_method,
+                            component, &current) &&
+            current.a > 0.0f)
+            (void)snap_write_color(state->owner,
+                                   state->component_mouse_over_bg_set_method,
+                                   component, &clear_color);
+    }
+}
+
+static void snap_slider_edit_apply_highlight(dfu_ui_snap *state,
+                                             void *component)
+{
+    snap_color_value highlight = { 0.55f, 0.05f, 0.16f, 0.85f };
+    snap_color_value current;
+
+    if (!state || !state->owner || !component ||
+        !state->component_mouse_over_bg_set_method)
+        return;
+    state->slider_edit_saved_color_valid = 0;
+    if (state->component_mouse_over_bg_get_method &&
+        snap_read_color(state->owner, state->component_mouse_over_bg_get_method,
+                        component, &current)) {
+        memcpy(state->slider_edit_saved_color, &current, sizeof(current));
+        state->slider_edit_saved_color_valid = 1;
+    }
+    if (snap_write_color(state->owner,
+                         state->component_mouse_over_bg_set_method, component,
+                         &highlight))
+        state->slider_edit_highlight_applied = 1;
+}
+
+/* Step a HorizontalSlider by one unit through its Value property.  The
+ * setter funnels through SetScrollIndex, so clamping, indicator text and
+ * OnScroll all behave exactly like a genuine user step in every mode
+ * (choices index, int units, float tenths). */
+static int snap_step_wizard_slider(dfu_ui_snap *state, void *component,
+                                   int delta)
+{
+    int32_t value;
+    int32_t target;
+    int32_t verify;
+    void *parameters[1];
+    int ok;
+
+    if (!state || !state->owner || !component ||
+        !state->slider_get_value_method || !state->slider_set_value_method)
+        return -1;
+    if (!snap_read_i32(state->owner, state->slider_get_value_method,
+                       component, &value))
+        return -1;
+    target = value + delta;
+    parameters[0] = &target;
+    (void)snap_invoke(state->owner, state->slider_set_value_method, component,
+                      parameters, &ok);
+    if (!ok)
+        return -1;
+    if (!snap_read_i32(state->owner, state->slider_get_value_method,
+                       component, &verify))
+        return -1;
+    /* Tri-state: 1 = moved, 0 = clamped at a bound (still a successful
+     * edit-mode step), -1 = read/invoke failure. */
+    return verify != value ? 1 : 0;
+}
+
+/* Park the controller cursor at the slider thumb centre so edit mode is
+ * visible as the value changes.  Falls back to rect centre when the thumb
+ * geometry fields are unavailable.  Mirrors HorizontalSlider.DrawSlider:
+ * thumbW = max(10, rect.w * display/total), thumbX = scroll*(w-thumbW) /
+ * (total-display), all in screen units. */
+static int snap_park_slider_thumb(dfu_ui_snap *state, void *component)
+{
+    dfu_osk_ui_pointer_contract contract;
+    dfu_ui_snap_rect rect;
+    dfu_ui_snap_rect point;
+    int32_t scroll = 0;
+    int32_t total = 0;
+    int32_t display = 0;
+    float thumb_width;
+    float thumb_offset;
+    float center_x;
+
+    if (!state || !state->owner || !component ||
+        !state->component_rectangle_method)
+        return 0;
+    if (!snap_get_navigation_contract(state, &contract)) {
+        memset(&contract, 0, sizeof(contract));
+        if (!dfu_osk_get_ui_surface_contract(state->owner,
+                                             &contract.surface_width,
+                                             &contract.surface_height))
+            return 0;
+    }
+    if (!snap_read_rect(state->owner, state->component_rectangle_method,
+                        component, &rect))
+        return 0;
+    if (!state->slider_scroll_field || !state->slider_total_field ||
+        !state->slider_display_field ||
+        !snap_read_i32_field(state->owner, component,
+                             state->slider_scroll_field, &scroll) ||
+        !snap_read_i32_field(state->owner, component,
+                             state->slider_total_field, &total) ||
+        !snap_read_i32_field(state->owner, component,
+                             state->slider_display_field, &display) ||
+        total <= display || display <= 0) {
+        if (!snap_write_cursor(state, &contract, &rect, 0))
+            return 0;
+        state->selected_cursor_x = state->live_cursor_x;
+        state->selected_cursor_y = state->live_cursor_y;
+        return 1;
+    }
+    thumb_width = rect.width * (float)display / (float)total;
+    if (thumb_width < 10.0f)
+        thumb_width = 10.0f;
+    if (thumb_width > rect.width)
+        thumb_width = rect.width;
+    thumb_offset = (float)scroll * (rect.width - thumb_width) /
+                   (float)(total - display);
+    if (thumb_offset < 0.0f)
+        thumb_offset = 0.0f;
+    if (thumb_offset > rect.width - thumb_width)
+        thumb_offset = rect.width - thumb_width;
+    center_x = rect.x + thumb_offset + thumb_width * 0.5f;
+    point.x = center_x - 1.0f;
+    point.y = rect.y;
+    point.width = 2.0f;
+    point.height = rect.height;
+    if (point.x < rect.x)
+        point.x = rect.x;
+    if (point.x > rect.x + rect.width - 2.0f)
+        point.x = rect.x + rect.width - 2.0f;
+    if (!snap_write_cursor(state, &contract, &point, 0))
+        return 0;
+    state->selected_cursor_x = state->live_cursor_x;
+    state->selected_cursor_y = state->live_cursor_y;
+    return 1;
+}
+
+static void snap_setup_wizard_clear_state(dfu_ui_snap *state)
+{
+    if (!state)
+        return;
+    state->setup_wizard_window = NULL;
+    state->setup_wizard_resolution_listbox = NULL;
+    state->setup_wizard_quality_listbox = NULL;
+    state->setup_wizard_test_button = NULL;
+    state->setup_wizard_focus = -1;
+    state->setup_wizard_pointer_owned = 0;
+    /* NOTE: slider edit state is deliberately not cleared here.  This
+     * helper also runs on every admit failure inside the wizard Options
+     * stage (list contract unavailable), where an active edit must
+     * survive; real window close clears it in the observer below. */
+}
+
+static int snap_setup_wizard_fetch_objects(dfu_ui_snap *state, void *window,
+                                           void **resolution_out,
+                                           void **quality_out,
+                                           void **test_out)
+{
+    void *resolution = NULL;
+    void *quality = NULL;
+    void *test_button = NULL;
+
+    if (!state || !state->owner || !window || !resolution_out ||
+        !quality_out || !test_out ||
+        !state->setup_wizard_resolution_list_field ||
+        !state->setup_wizard_quality_list_field ||
+        !state->setup_wizard_test_button_field ||
+        !state->owner->api.field_get_value)
+        return 0;
+    state->owner->api.field_get_value(
+        window, state->setup_wizard_resolution_list_field, &resolution);
+    state->owner->api.field_get_value(
+        window, state->setup_wizard_quality_list_field, &quality);
+    state->owner->api.field_get_value(
+        window, state->setup_wizard_test_button_field, &test_button);
+    if (!resolution || !quality || !test_button)
+        return 0;
+    *resolution_out = resolution;
+    *quality_out = quality;
+    *test_out = test_button;
+    return 1;
+}
+
+static int snap_setup_wizard_walk_lists_valid(const snap_walk *walk,
+                                              void *resolution,
+                                              void *quality)
+{
+    void *seen[2];
+    size_t seen_count = 0;
+
+    if (!walk || !resolution || !quality || walk->overflow ||
+        walk->listbox_invalid || walk->listbox_count != 2u)
+        return 0;
+    for (size_t index = 0; index < walk->target_count; ++index) {
+        void *listbox;
+        size_t found;
+
+        if (!walk->metadata[index].is_list_row)
+            continue;
+        listbox = walk->metadata[index].listbox;
+        for (found = 0; found < seen_count; ++found) {
+            if (seen[found] == listbox)
+                break;
+        }
+        if (found == seen_count && seen_count < 2u)
+            seen[seen_count++] = listbox;
+    }
+    return seen_count == 2u &&
+           ((seen[0] == resolution && seen[1] == quality) ||
+            (seen[0] == quality && seen[1] == resolution));
+}
+
+static int snap_setup_wizard_establish(
+    dfu_ui_snap *state, void *window, void *panel,
+    const dfu_osk_ui_pointer_contract *contract,
+    const dfu_ui_snap_rect *usable, snap_walk *walk, int focus,
+    int allow_rebase)
+{
+    void *listbox = focus == 1 ? state->setup_wizard_quality_listbox
+                               : state->setup_wizard_resolution_listbox;
+    int32_t selected_index;
+    int32_t first_enabled = -1;
+    int selected_enabled = 0;
+    size_t target_index;
+
+    if (!state || !state->owner || !window || !panel || !contract || !usable ||
+        !listbox || !walk || !state->listbox_selected_index_method ||
+        (focus != 0 && focus != 1))
+        return 0;
+    if (!snap_read_i32(state->owner, state->listbox_selected_index_method,
+                       listbox, &selected_index))
+        return 0;
+    if (selected_index < 0 ||
+        !snap_listbox_index_enabled(state, listbox, selected_index,
+                                    &selected_enabled) ||
+        !selected_enabled) {
+        if (!allow_rebase)
+            return 0;
+        if (!snap_listbox_first_enabled_index(state, listbox, &first_enabled) ||
+            first_enabled < 0)
+            return 0;
+        selected_index = first_enabled;
+    }
+    (void)snap_reveal_list_selection(state, listbox, selected_index);
+    memset(walk, 0, sizeof(*walk));
+    walk->admit_controls = 1;
+    snap_collect_panel(state, panel, usable, 0, walk);
+    if (walk->overflow || walk->listbox_invalid ||
+        !snap_setup_wizard_walk_lists_valid(
+            walk, state->setup_wizard_resolution_listbox,
+            state->setup_wizard_quality_listbox) ||
+        !snap_standard_list_find_target(walk, listbox, selected_index,
+                                        &target_index))
+        return 0;
+    if (!snap_select_list_target(state, &walk->metadata[target_index]))
+        return 0;
+    if (!snap_write_cursor(state, contract, &walk->targets[target_index].rect,
+                           0))
+        return 0;
+    snap_clear_selection(state);
+    state->active_window = window;
+    state->selected_identity = walk->targets[target_index].identity;
+    state->selected_listbox = listbox;
+    state->selected_list_index = selected_index;
+    state->selected_is_list_row = 1;
+    state->setup_wizard_focus = focus;
+    state->setup_wizard_pointer_owned = 0;
+    state->selected_cursor_x = state->live_cursor_x;
+    state->selected_cursor_y = state->live_cursor_y;
+    snap_enter_list_mode(state);
+    (void)snap_clear_list_hover(state,
+                                state->setup_wizard_resolution_listbox);
+    (void)snap_clear_list_hover(state, state->setup_wizard_quality_listbox);
+    return 1;
+}
+
+static int snap_setup_wizard_prepare(
+    dfu_ui_snap *state, void *window, void *panel,
+    const dfu_osk_ui_pointer_contract *contract,
+    const dfu_ui_snap_rect *usable, dfu_ui_snap_direction direction,
+    snap_walk *walk, int *edge_consumed)
+{
+    void *listbox = state && state->setup_wizard_focus == 1
+                        ? state->setup_wizard_quality_listbox
+                        : (state ? state->setup_wizard_resolution_listbox
+                                 : NULL);
+    int32_t selected_index;
+    int32_t target_index;
+    size_t target_walk_index;
+    int selected_enabled = 0;
+    int invalid_origin;
+    int ok;
+
+    if (edge_consumed)
+        *edge_consumed = 0;
+    if (!state || !state->owner || !window || !panel || !contract || !usable ||
+        !walk || !edge_consumed || !listbox ||
+        (direction != DFU_UI_SNAP_UP && direction != DFU_UI_SNAP_DOWN) ||
+        !snap_read_i32(state->owner, state->listbox_selected_index_method,
+                       listbox, &selected_index))
+        return 0;
+    invalid_origin = selected_index < 0 ||
+                     !snap_listbox_index_enabled(state, listbox, selected_index,
+                                                 &selected_enabled) ||
+                     !selected_enabled;
+    target_index = selected_index;
+    if (invalid_origin) {
+        if (direction == DFU_UI_SNAP_DOWN)
+            ok = snap_listbox_first_enabled_index(state, listbox, &target_index);
+        else
+            ok = snap_listbox_last_enabled_index(state, listbox, &target_index);
+        if (!ok || target_index < 0) {
+            *edge_consumed = 1;
+            state->active_window = window;
+            snap_exit_list_mode(state);
+            snap_clear_selection(state);
+            return 1;
+        }
+    }
+    if (!snap_reveal_list_selection(state, listbox, target_index))
+        snap_diag_marker(state, "WIZARD_LIST_REVEAL_UNAVAILABLE", NULL);
+    memset(walk, 0, sizeof(*walk));
+    walk->admit_controls = 1;
+    snap_collect_panel(state, panel, usable, 0, walk);
+    if (walk->overflow || walk->listbox_invalid ||
+        !snap_setup_wizard_walk_lists_valid(
+            walk, state->setup_wizard_resolution_listbox,
+            state->setup_wizard_quality_listbox) ||
+        !snap_standard_list_find_target(walk, listbox, target_index,
+                                        &target_walk_index)) {
+        *edge_consumed = 1;
+        return 1;
+    }
+    if (state->selected_identity != walk->targets[target_walk_index].identity ||
+        state->selected_listbox != listbox ||
+        state->selected_list_index != target_index ||
+        !state->selected_is_list_row) {
+        if (!snap_standard_list_commit_selection(
+                state, window, listbox, target_index, walk, contract, usable))
+            return 0;
+        state->setup_wizard_pointer_owned = 0;
+    }
+    *edge_consumed = invalid_origin;
+    return 1;
+}
+
+static int snap_setup_wizard_admit(
+    dfu_ui_snap *state, void *window, void *panel,
+    const dfu_osk_ui_pointer_contract *contract,
+    const dfu_ui_snap_rect *usable, snap_walk *walk,
+    int allow_rebase, int reclaim_vertical, void **listbox_out)
+{
+    void *resolution = NULL;
+    void *quality = NULL;
+    void *test_button = NULL;
+    void *focused = NULL;
+    int is_new;
+    int reclaimed = 0;
+    int32_t owner_index;
+
+    if (listbox_out)
+        *listbox_out = NULL;
+    if (!state || !state->owner || !window || !panel || !contract || !usable ||
+        !walk || !listbox_out || !snap_setup_wizard_window_is(state, window))
+        return 0;
+    if (!snap_setup_wizard_fetch_objects(state, window, &resolution, &quality,
+                                         &test_button)) {
+        if (state->list_mode) {
+            snap_exit_list_mode(state);
+            snap_clear_selection(state);
+        }
+        snap_setup_wizard_clear_state(state);
+        return 0;
+    }
+    if (!snap_listbox_contract_ready(state, resolution) ||
+        !snap_listbox_contract_ready(state, quality) ||
+        !snap_setup_wizard_walk_lists_valid(walk, resolution, quality)) {
+        /* Stage changed away from Resolution inside the same window object:
+         * do not leave the list-mode cursor hidden behind us. */
+        if (state->list_mode) {
+            snap_exit_list_mode(state);
+            snap_clear_selection(state);
+        }
+        snap_setup_wizard_clear_state(state);
+        return 0;
+    }
+    is_new = state->setup_wizard_window != window;
+    if (is_new) {
+        snap_exit_list_mode(state);
+        snap_clear_selection(state);
+        state->active_window = window;
+        snap_stop_repeat(state);
+    }
+    state->setup_wizard_window = window;
+    state->setup_wizard_resolution_listbox = resolution;
+    state->setup_wizard_quality_listbox = quality;
+    state->setup_wizard_test_button = test_button;
+    if (is_new)
+        state->setup_wizard_focus = -1;
+    if (state->setup_wizard_pointer_owned && state->setup_wizard_focus >= 0) {
+        if (!reclaim_vertical) {
+            *listbox_out = state->setup_wizard_focus == 0 ? resolution
+                           : state->setup_wizard_focus == 1 ? quality
+                                                            : NULL;
+            return 1;
+        }
+        state->setup_wizard_pointer_owned = 0;
+        reclaimed = 1;
+    }
+    if (state->setup_wizard_focus < 0 || state->setup_wizard_focus > 2) {
+        int focus = 0;
+        int found = 0;
+
+        for (size_t index = 0; index < walk->target_count; ++index) {
+            if (walk->metadata[index].is_list_row &&
+                snap_pointer_in_rect(contract, &walk->targets[index].rect)) {
+                focus = walk->metadata[index].listbox == quality ? 1 : 0;
+                found = 1;
+                break;
+            }
+        }
+        if (!found && state->selected_is_list_row &&
+            (state->selected_listbox == quality ||
+             state->selected_listbox == resolution))
+            focus = state->selected_listbox == quality ? 1 : 0;
+        state->setup_wizard_focus = focus;
+    }
+    if (state->setup_wizard_focus == 2) {
+        *listbox_out = NULL;
+        return 1;
+    }
+    focused = state->setup_wizard_focus == 1 ? quality : resolution;
+    *listbox_out = focused;
+    if (!reclaimed && state->selected_is_list_row &&
+        state->selected_listbox == focused &&
+        snap_read_i32(state->owner, state->listbox_selected_index_method,
+                      focused, &owner_index) &&
+        owner_index == state->selected_list_index)
+        return 1;
+    if (!snap_setup_wizard_establish(state, window, panel, contract, usable,
+                                     walk, state->setup_wizard_focus,
+                                     allow_rebase)) {
+        if (state->list_mode) {
+            snap_exit_list_mode(state);
+            snap_clear_selection(state);
+        }
+        snap_setup_wizard_clear_state(state);
+        *listbox_out = NULL;
+        return 0;
+    }
+    return 1;
+}
+
+static int snap_setup_wizard_focus_test(dfu_ui_snap *state, snap_walk *walk,
+                                        const dfu_osk_ui_pointer_contract
+                                            *contract)
+{
+    size_t target_index;
+
+    if (!state || !walk || !contract || !state->setup_wizard_test_button)
+        return 0;
+    for (target_index = 0; target_index < walk->target_count; ++target_index) {
+        if (walk->targets[target_index].identity ==
+            (uintptr_t)state->setup_wizard_test_button)
+            break;
+    }
+    if (target_index >= walk->target_count)
+        return 0;
+    snap_exit_list_mode(state);
+    snap_clear_selection(state);
+    if (!snap_write_cursor(state, contract, &walk->targets[target_index].rect,
+                           0))
+        return 0;
+    state->selected_identity = walk->targets[target_index].identity;
+    state->selected_listbox = NULL;
+    state->selected_list_index = -1;
+    state->selected_is_list_row = 0;
+    state->setup_wizard_focus = 2;
+    state->setup_wizard_pointer_owned = 0;
+    state->selected_cursor_x = state->live_cursor_x;
+    state->selected_cursor_y = state->live_cursor_y;
+    return 1;
+}
+
+static void snap_setup_wizard_observe_window(dfu_ui_snap *state)
+{
+    dfu_osk_ui_pointer_contract contract;
+    dfu_osk_ui_pointer_contract *contract_ptr = &contract;
+    dfu_ui_snap_rect usable;
+    void *window = NULL;
+    void *panel = NULL;
+    int active = 0;
+
+    if (!state || !state->setup_wizard_window || !state->owner ||
+        !state->controller_mode)
+        return;
+    if (snap_get_navigation_contract(state, contract_ptr) &&
+        snap_active_window(state, contract_ptr, &window, &panel, &usable,
+                           &active) &&
+        active && window == state->setup_wizard_window) {
+        if ((state->setup_wizard_focus == 0 ||
+             state->setup_wizard_focus == 1) &&
+            state->selected_is_list_row &&
+            (fabsf(contract.x - state->selected_cursor_x) > 0.5f ||
+             fabsf(contract.y - state->selected_cursor_y) > 0.5f)) {
+            state->setup_wizard_pointer_owned = 1;
+            state->setup_wizard_focus = -1;
+            snap_exit_list_mode(state);
+            snap_clear_selection(state);
+        }
+        return;
+    }
+    if (state->active_window == state->setup_wizard_window) {
+        state->active_window = NULL;
+        if (state->selected_listbox ==
+                state->setup_wizard_resolution_listbox ||
+            state->selected_listbox ==
+                state->setup_wizard_quality_listbox) {
+            snap_exit_list_mode(state);
+            snap_clear_selection(state);
+            snap_stop_repeat(state);
+        }
+    }
+    /* The wizard window is no longer topmost: an armed slider edit on it
+     * is over (its value was already applied live by the setter). */
+    snap_slider_edit_end(state);
+    snap_setup_wizard_clear_state(state);
+}
+
+/* Location validity for region-view snap, mirroring the owner's
+ * checkLocationDiscovered: static MapTable bit, the reveal cheat flag,
+ * or the live PlayerGPS dictionary.  The GPS invoke is only reached by
+ * the caller for candidates that would otherwise win. */
+static int snap_travel_region_discovered(dfu_ui_snap *state,
+                                         int32_t pixel_id,
+                                         int static_discovered)
+{
+    unsigned char reveal = 0;
+    void *parameters[1];
+    void *boxed;
+    void *unboxed;
+    int ok;
+
+    if (static_discovered)
+        return 1;
+    if (state->travel_reveal_field &&
+        state->owner->api.field_static_get_value) {
+        state->owner->api.field_static_get_value(state->travel_reveal_field,
+                                                 &reveal);
+        if (reveal)
+            return 1;
+    }
+    if (!state->game_manager_instance_method ||
+        !state->game_manager_player_gps_method ||
+        !state->player_gps_has_discovered_method)
+        return 0;
+    if (!state->travel_player_gps) {
+        void *instance = snap_invoke(state->owner,
+                                     state->game_manager_instance_method,
+                                     NULL, NULL, &ok);
+        void *gps;
+
+        if (!ok || !instance)
+            return 0;
+        gps = snap_invoke(state->owner,
+                          state->game_manager_player_gps_method, instance,
+                          NULL, &ok);
+        if (!ok || !gps)
+            return 0;
+        if (state->player_gps_class && state->owner->api.object_get_class &&
+            state->owner->api.object_get_class(gps) !=
+                state->player_gps_class)
+            return 0;
+        state->travel_player_gps = gps;
+    }
+    parameters[0] = &pixel_id;
+    boxed = snap_invoke(state->owner, state->player_gps_has_discovered_method,
+                        state->travel_player_gps, parameters, &ok);
+    if (!ok || !boxed || !state->owner->api.object_unbox)
+        return 0;
+    unboxed = state->owner->api.object_unbox(boxed);
+    if (!unboxed)
+        return 0;
+    {
+        unsigned char discovered = 0;
+
+        memcpy(&discovered, unboxed, sizeof(discovered));
+        return discovered != 0;
+    }
+}
+
+/* Owner filter groups (GetPixelColorIndex): towns include Tavern.
+ * Unknown/ship types are never valid targets. */
+static int snap_travel_type_filtered(int32_t type, int filter_dungeons,
+                                     int filter_temples, int filter_homes,
+                                     int filter_towns)
+{
+    switch (type) {
+    case 0: /* TownCity */
+    case 1: /* TownHamlet */
+    case 2: /* TownVillage */
+    case 6: /* Tavern */
+        return filter_towns;
+    case 3:  /* HomeFarms */
+    case 8:  /* HomeWealthy */
+    case 11: /* HomePoor */
+        return filter_homes;
+    case 4:  /* DungeonLabyrinth */
+    case 7:  /* DungeonKeep */
+    case 10: /* DungeonRuin */
+    case 12: /* Graveyard */
+    case 13: /* Coven */
+        return filter_dungeons;
+    case 5: /* ReligionTemple */
+    case 9: /* ReligionCult */
+        return filter_temples;
+    default:
+        return 1;
+    }
+}
+
 static int snap_handle_button_once(dfu_ui_snap *state,
                                    dfu_ui_snap_direction direction, int down)
 {
@@ -12185,6 +13336,13 @@ static int snap_handle_button_once(dfu_ui_snap *state,
     int single_list_selection_synchronized = 0;
     int single_list_edge_consumed = 0;
     void *single_list_listbox = NULL;
+    int wizard_list_active = 0;
+    int wizard_selection_synchronized = 0;
+    int wizard_edge_consumed = 0;
+    int wizard_admitted = 0;
+    void *wizard_listbox = NULL;
+    int wizard_column_chosen = 0;
+    uintptr_t wizard_column_current = 0;
 #if DFU_UI_SNAP_PHASE45_STANDARD_LIST_RUNTIME == 2 || \
     DFU_UI_SNAP_PHASE45_STANDARD_LIST_RUNTIME == 3
     int standard_list_b_result = SNAP_STANDARD_LIST_B_NOT_PICKER;
@@ -12366,6 +13524,7 @@ static int snap_handle_button_once(dfu_ui_snap *state,
 #endif
     }
     memset(&walk, 0, sizeof(walk));
+    walk.admit_controls = snap_wizard_controls_window_is(state, window);
     snap_collect_panel(state, panel, &usable, 0, &walk);
     if (!dfu_ui_snap_should_consume_dpad(0, 1, 0))
         return 0;
@@ -12403,6 +13562,18 @@ static int snap_handle_button_once(dfu_ui_snap *state,
         return 1;
     }
 #endif
+    if (!standard_list_active) {
+        wizard_admitted = snap_setup_wizard_admit(
+            state, window, panel, &contract, &usable, &walk, 1,
+            direction == DFU_UI_SNAP_UP || direction == DFU_UI_SNAP_DOWN,
+            &wizard_listbox);
+        if (wizard_admitted &&
+            (state->setup_wizard_focus == 0 ||
+             state->setup_wizard_focus == 1) &&
+            state->selected_is_list_row &&
+            state->selected_listbox == wizard_listbox)
+            wizard_list_active = 1;
+    }
     /* A window whose live panel exposes exactly one ListBox, and which has no
      * dedicated owner arbitration, is list-first.  Adopting the owner
      * SelectedIndex row here (from the walk this edge already collected) is
@@ -12505,6 +13676,31 @@ static int snap_handle_button_once(dfu_ui_snap *state,
         }
 #endif
     }
+    if (wizard_list_active &&
+        (direction == DFU_UI_SNAP_UP || direction == DFU_UI_SNAP_DOWN)) {
+        state->setup_wizard_pointer_owned = 0;
+        if (!snap_setup_wizard_prepare(
+                state, window, panel, &contract, &usable, direction, &walk,
+                &wizard_edge_consumed)) {
+            state->owned_dpad_mask |= bit;
+            snap_diag(state, "navigate", direction, walk.target_count,
+                      "wizard-list-selection-sync-failed");
+            return 1;
+        }
+        if (wizard_edge_consumed) {
+            state->owned_dpad_mask |= bit;
+            snap_diag(state, "navigate", direction, walk.target_count,
+                      "wizard-list-origin");
+            return 1;
+        }
+        cold_start = 0;
+        selected_present = 1;
+        if (state->selected_identity != 0) {
+            wizard_selection_synchronized = 1;
+            contract.x = state->selected_cursor_x;
+            contract.y = state->selected_cursor_y;
+        }
+    }
     if (single_list_active &&
         (direction == DFU_UI_SNAP_UP || direction == DFU_UI_SNAP_DOWN)) {
         /* A fresh D-pad edge explicitly reclaims the list after the analog
@@ -12548,6 +13744,816 @@ static int snap_handle_button_once(dfu_ui_snap *state,
         cold_start = 0;
         selected_present = 1;
         class_selection_synchronized = 1;
+    }
+    if (!state->slider_edit_active &&
+        snap_wizard_controls_window_is(state, window))
+        snap_strip_wizard_focus_wash(state, &walk);
+    /* Race select is a full-map click surface with no Button/ListBox
+     * targets (irregular province regions on the 320x200 picker bitmap):
+     * DPad snaps the cursor between race representative pixels (the
+     * in-region pixel closest to each region centroid in the exact
+     * owner TAMRIEL2.IMG), and A clicks the snapped position through
+     * the ordinary activation path.  The cursor is otherwise the left
+     * stick there; a plain pixel step remains only as a fallback when
+     * the panel geometry conversion is unavailable. */
+    if (state->race_select_window_class && state->owner->api.object_get_class &&
+        state->owner->api.object_get_class(window) ==
+            state->race_select_window_class) {
+        static const struct {
+            int32_t id;
+            float x;
+            float y;
+        } race_points[] = {
+            { 1, 75.0f, 55.0f },   /* Breton */
+            { 2, 97.0f, 84.0f },   /* Redguard */
+            { 3, 157.0f, 54.0f },  /* Nord */
+            { 4, 242.0f, 75.0f },  /* DarkElf */
+            { 5, 63.0f, 158.0f },  /* HighElf */
+            { 6, 130.0f, 146.0f }, /* WoodElf */
+            { 7, 169.0f, 144.0f }, /* Khajiit */
+            { 8, 237.0f, 151.0f }, /* Argonian */
+        };
+        dfu_ui_snap_rect panel_rect;
+        snap_vector2 panel_size;
+        void *native_panel = NULL;
+
+        /* The click surface is the NativePanel (first ParentPanel
+         * component of exact class Panel), not the full-screen
+         * ParentPanel snap_active_window returns. */
+        if (panel && state->panel_components_method &&
+            state->collection_count_method && state->collection_item_method &&
+            state->panel_class && state->owner->api.object_get_class) {
+            void *components;
+            void *boxed_count;
+            int ok;
+            int32_t count = 0;
+
+            components = snap_invoke(state->owner,
+                                     state->panel_components_method, panel,
+                                     NULL, &ok);
+            if (ok && components) {
+                boxed_count = snap_invoke(state->owner,
+                                          state->collection_count_method,
+                                          components, NULL, &ok);
+                if (ok && boxed_count && state->owner->api.object_unbox) {
+                    void *unboxed_count =
+                        state->owner->api.object_unbox(boxed_count);
+
+                    if (unboxed_count) {
+                        memcpy(&count, unboxed_count, sizeof(count));
+                        for (int32_t component_index = 0;
+                             component_index < count; ++component_index) {
+                            void *parameters[1] = { &component_index };
+                            void *candidate = snap_invoke(
+                                state->owner, state->collection_item_method,
+                                components, parameters, &ok);
+
+                            if (!ok || !candidate)
+                                break;
+                            if (state->owner->api.object_get_class(
+                                    candidate) == state->panel_class) {
+                                native_panel = candidate;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (native_panel && state->component_rectangle_method &&
+            state->component_size_method &&
+            snap_read_rect(state->owner, state->component_rectangle_method,
+                           native_panel, &panel_rect) &&
+            snap_read_vector2(state->owner, state->component_size_method,
+                              native_panel, &panel_size) &&
+            panel_size.x > 0.0f && panel_size.y > 0.0f &&
+            panel_rect.width > 0.0f && panel_rect.height > 0.0f &&
+            contract.surface_width > 0 && contract.surface_height > 0) {
+            const float scale_x = panel_rect.width / panel_size.x;
+            const float scale_y = panel_rect.height / panel_size.y;
+            const float cursor_top_y =
+                (float)contract.surface_height - contract.y;
+            float origin_x;
+            float origin_y;
+            int32_t exclude_id = 0;
+            int chosen_index = -1;
+            float chosen_score = 0.0f;
+            size_t index;
+
+            if (state->race_select_parked_valid &&
+                state->race_select_current_id > 0 &&
+                fabsf(contract.x - state->race_select_parked_x) <= 2.0f &&
+                fabsf(cursor_top_y - state->race_select_parked_y) <= 2.0f) {
+                const void *current = NULL;
+
+                for (index = 0;
+                     index < sizeof(race_points) / sizeof(race_points[0]);
+                     ++index) {
+                    if (race_points[index].id ==
+                        state->race_select_current_id) {
+                        current = &race_points[index];
+                        break;
+                    }
+                }
+                if (current) {
+                    origin_x = race_points[index].x;
+                    origin_y = race_points[index].y;
+                    exclude_id = state->race_select_current_id;
+                } else {
+                    origin_x = (contract.x - panel_rect.x) / scale_x;
+                    origin_y = (cursor_top_y - panel_rect.y) / scale_y;
+                }
+            } else {
+                origin_x = (contract.x - panel_rect.x) / scale_x;
+                origin_y = (cursor_top_y - panel_rect.y) / scale_y;
+            }
+            if (cold_start || !pointer_available) {
+                origin_x = panel_size.x * 0.5f;
+                origin_y = panel_size.y * 0.5f;
+                exclude_id = 0;
+            }
+            for (index = 0; index < sizeof(race_points) / sizeof(race_points[0]);
+                 ++index) {
+                float dx = race_points[index].x - origin_x;
+                float dy = race_points[index].y - origin_y;
+                float score;
+                int ahead;
+
+                if (race_points[index].id == exclude_id)
+                    continue;
+                switch (direction) {
+                case DFU_UI_SNAP_RIGHT:
+                    ahead = dx > 0.0f;
+                    score = dx + fabsf(dy) * 2.0f;
+                    break;
+                case DFU_UI_SNAP_LEFT:
+                    ahead = dx < 0.0f;
+                    score = -dx + fabsf(dy) * 2.0f;
+                    break;
+                case DFU_UI_SNAP_DOWN:
+                    ahead = dy > 0.0f;
+                    score = dy + fabsf(dx) * 2.0f;
+                    break;
+                default:
+                    ahead = dy < 0.0f;
+                    score = -dy + fabsf(dx) * 2.0f;
+                    break;
+                }
+                if (!ahead)
+                    continue;
+                if (chosen_index < 0 || score < chosen_score) {
+                    chosen_index = (int)index;
+                    chosen_score = score;
+                }
+            }
+            state->owned_dpad_mask |= bit;
+            if (chosen_index < 0) {
+                snap_diag(state, "navigate", direction, walk.target_count,
+                          "race-select-no-neighbor");
+                return 1;
+            }
+            {
+                float screen_x = panel_rect.x +
+                                 (race_points[chosen_index].x + 0.5f) * scale_x;
+                float screen_y = panel_rect.y +
+                                 (race_points[chosen_index].y + 0.5f) * scale_y;
+                dfu_ui_snap_rect point;
+
+                if (screen_x < usable.x)
+                    screen_x = usable.x;
+                if (screen_x > usable.x + usable.width - 1.0f)
+                    screen_x = usable.x + usable.width - 1.0f;
+                if (screen_y < usable.y)
+                    screen_y = usable.y;
+                if (screen_y > usable.y + usable.height - 1.0f)
+                    screen_y = usable.y + usable.height - 1.0f;
+                point.x = screen_x - 1.0f;
+                point.y = screen_y - 1.0f;
+                point.width = 2.0f;
+                point.height = 2.0f;
+                if (!snap_write_cursor(state, &contract, &point,
+                                       cold_start)) {
+                    snap_diag(state, "navigate", direction,
+                              walk.target_count, "race-select-step-failed");
+                    return 1;
+                }
+                state->race_select_current_id = race_points[chosen_index].id;
+                state->race_select_parked_x = screen_x;
+                state->race_select_parked_y = screen_y;
+                state->race_select_parked_valid = 1;
+                state->selected_cursor_x = state->live_cursor_x;
+                state->selected_cursor_y = state->live_cursor_y;
+                snap_diag_marker(state, "RACE_SELECT_SNAP", NULL);
+                return 1;
+            }
+        }
+        const float step = 10.0f;
+        float cursor_x = contract.x;
+        float cursor_y = (float)contract.surface_height - contract.y;
+        dfu_ui_snap_rect point;
+
+        if (contract.surface_width <= 0 || contract.surface_height <= 0)
+            return 0;
+        if (direction == DFU_UI_SNAP_LEFT)
+            cursor_x -= step;
+        else if (direction == DFU_UI_SNAP_RIGHT)
+            cursor_x += step;
+        else if (direction == DFU_UI_SNAP_UP)
+            cursor_y -= step;
+        else
+            cursor_y += step;
+        if (cursor_x < usable.x)
+            cursor_x = usable.x;
+        if (cursor_x > usable.x + usable.width - 1.0f)
+            cursor_x = usable.x + usable.width - 1.0f;
+        if (cursor_y < usable.y)
+            cursor_y = usable.y;
+        if (cursor_y > usable.y + usable.height - 1.0f)
+            cursor_y = usable.y + usable.height - 1.0f;
+        point.x = cursor_x - 1.0f;
+        point.y = cursor_y - 1.0f;
+        point.width = 2.0f;
+        point.height = 2.0f;
+        state->owned_dpad_mask |= bit;
+        if (!snap_write_cursor(state, &contract, &point, cold_start)) {
+            snap_diag(state, "navigate", direction, walk.target_count,
+                      "race-select-step-failed");
+            return 1;
+        }
+        state->selected_cursor_x = state->live_cursor_x;
+        state->selected_cursor_y = state->live_cursor_y;
+        snap_diag(state, "navigate", direction, walk.target_count,
+                  "race-select-step");
+        return 1;
+    }
+    /* World-map region snap: in the unselected world view the map is a
+     * pixel region-picker surface (TRAV0I01.IMG, region = byte-128).
+     * DPad snaps the cursor between region representative pixels (the
+     * in-band pixel closest to each region centroid), exactly like
+     * race select; A opens the region through ordinary activation.
+     * Region view (locations) and zoom keep the generic walk. */
+    if (state->travel_map_window_class && state->owner->api.object_get_class &&
+        state->owner->api.object_get_class(window) ==
+            state->travel_map_window_class) {
+        static const struct {
+            int32_t id;
+            float x;
+            float y;
+        } travel_points[] = {
+            { 0, 135.0f, 154.0f }, { 1, 252.0f, 144.0f },
+            { 5, 170.0f, 34.0f },  { 9, 223.0f, 77.0f },
+            { 11, 193.0f, 163.0f }, { 16, 272.0f, 36.0f },
+            { 17, 64.0f, 70.0f },  { 18, 57.0f, 48.0f },
+            { 19, 38.0f, 96.0f },  { 20, 122.0f, 135.0f },
+            { 21, 131.0f, 60.0f }, { 22, 228.0f, 107.0f },
+            { 23, 290.0f, 84.0f }, { 26, 280.0f, 63.0f },
+            { 32, 69.0f, 24.0f },  { 33, 263.0f, 69.0f },
+            { 34, 231.0f, 50.0f }, { 35, 217.0f, 38.0f },
+            { 36, 192.0f, 48.0f }, { 37, 194.0f, 34.0f },
+            { 38, 165.0f, 16.0f }, { 39, 146.0f, 40.0f },
+            { 40, 114.0f, 19.0f }, { 41, 121.0f, 37.0f },
+            { 42, 99.0f, 58.0f },  { 43, 58.0f, 165.0f },
+            { 44, 70.0f, 155.0f }, { 45, 79.0f, 144.0f },
+            { 46, 92.0f, 147.0f }, { 47, 156.0f, 134.0f },
+            { 48, 175.0f, 120.0f }, { 49, 229.0f, 117.0f },
+            { 50, 262.0f, 107.0f }, { 51, 268.0f, 124.0f },
+            { 52, 302.0f, 115.0f }, { 53, 278.0f, 154.0f },
+            { 54, 208.0f, 148.0f }, { 55, 147.0f, 151.0f },
+            { 56, 135.0f, 160.0f }, { 57, 314.0f, 85.0f },
+            { 58, 30.0f, 53.0f },  { 59, 35.0f, 38.0f },
+            { 60, 87.0f, 39.0f },  { 61, 138.0f, 121.0f },
+        };
+        dfu_ui_snap_rect panel_rect;
+        snap_vector2 panel_size;
+        void *native_panel = snap_find_native_panel(state, panel);
+
+        snap_travel_map_observe_window(state);
+        if (state->travel_map_window == window &&
+            state->travel_map_selected_region < 0 &&
+            !state->travel_map_zoomed) {
+            if (native_panel && state->component_rectangle_method &&
+                state->component_size_method &&
+                snap_read_rect(state->owner,
+                               state->component_rectangle_method,
+                               native_panel, &panel_rect) &&
+                snap_read_vector2(state->owner,
+                                  state->component_size_method,
+                                  native_panel, &panel_size) &&
+                panel_size.x > 0.0f && panel_size.y > 0.0f &&
+                panel_rect.width > 0.0f && panel_rect.height > 0.0f &&
+                contract.surface_width > 0 &&
+                contract.surface_height > 0) {
+                const float scale_x = panel_rect.width / panel_size.x;
+                const float scale_y = panel_rect.height / panel_size.y;
+                const float cursor_top_y =
+                    (float)contract.surface_height - contract.y;
+                float origin_x;
+                float origin_y;
+                int32_t exclude_id = -1;
+                int chosen_index = -1;
+                float chosen_score = 0.0f;
+                size_t index;
+
+                if (state->travel_map_parked_valid &&
+                    state->travel_map_current_region >= 0 &&
+                    fabsf(contract.x - state->travel_map_parked_x) <= 2.0f &&
+                    fabsf(cursor_top_y - state->travel_map_parked_y) <=
+                        2.0f) {
+                    const void *current = NULL;
+
+                    for (index = 0;
+                         index < sizeof(travel_points) /
+                                     sizeof(travel_points[0]);
+                         ++index) {
+                        if (travel_points[index].id ==
+                            state->travel_map_current_region) {
+                            current = &travel_points[index];
+                            break;
+                        }
+                    }
+                    if (current) {
+                        origin_x = travel_points[index].x;
+                        origin_y = travel_points[index].y;
+                        exclude_id = state->travel_map_current_region;
+                    } else {
+                        origin_x = (contract.x - panel_rect.x) / scale_x;
+                        origin_y = (cursor_top_y - panel_rect.y) / scale_y;
+                    }
+                } else {
+                    origin_x = (contract.x - panel_rect.x) / scale_x;
+                    origin_y = (cursor_top_y - panel_rect.y) / scale_y;
+                }
+                if (cold_start || !pointer_available) {
+                    origin_x = panel_size.x * 0.5f;
+                    origin_y = panel_size.y * 0.5f;
+                    exclude_id = -1;
+                }
+                for (index = 0;
+                     index < sizeof(travel_points) / sizeof(travel_points[0]);
+                     ++index) {
+                    float dx = travel_points[index].x - origin_x;
+                    float dy = travel_points[index].y - origin_y;
+                    float score;
+                    int ahead;
+
+                    if (travel_points[index].id == exclude_id)
+                        continue;
+                    switch (direction) {
+                    case DFU_UI_SNAP_RIGHT:
+                        ahead = dx > 0.0f;
+                        score = dx + fabsf(dy) * 2.0f;
+                        break;
+                    case DFU_UI_SNAP_LEFT:
+                        ahead = dx < 0.0f;
+                        score = -dx + fabsf(dy) * 2.0f;
+                        break;
+                    case DFU_UI_SNAP_DOWN:
+                        ahead = dy > 0.0f;
+                        score = dy + fabsf(dx) * 2.0f;
+                        break;
+                    default:
+                        ahead = dy < 0.0f;
+                        score = -dy + fabsf(dx) * 2.0f;
+                        break;
+                    }
+                    if (!ahead)
+                        continue;
+                    if (chosen_index < 0 || score < chosen_score) {
+                        chosen_index = (int)index;
+                        chosen_score = score;
+                    }
+                }
+                state->owned_dpad_mask |= bit;
+                if (chosen_index < 0) {
+                    snap_diag(state, "navigate", direction,
+                              walk.target_count,
+                              "travel-select-no-neighbor");
+                    return 1;
+                }
+                {
+                    float screen_x =
+                        panel_rect.x +
+                        (travel_points[chosen_index].x + 0.5f) * scale_x;
+                    float screen_y =
+                        panel_rect.y +
+                        (travel_points[chosen_index].y + 0.5f) * scale_y;
+                    dfu_ui_snap_rect point;
+
+                    if (screen_x < usable.x)
+                        screen_x = usable.x;
+                    if (screen_x > usable.x + usable.width - 1.0f)
+                        screen_x = usable.x + usable.width - 1.0f;
+                    if (screen_y < usable.y)
+                        screen_y = usable.y;
+                    if (screen_y > usable.y + usable.height - 1.0f)
+                        screen_y = usable.y + usable.height - 1.0f;
+                    point.x = screen_x - 1.0f;
+                    point.y = screen_y - 1.0f;
+                    point.width = 2.0f;
+                    point.height = 2.0f;
+                    if (!snap_write_cursor(state, &contract, &point,
+                                           cold_start)) {
+                        snap_diag(state, "navigate", direction,
+                                  walk.target_count,
+                                  "travel-select-step-failed");
+                        return 1;
+                    }
+                    state->travel_map_current_region =
+                        travel_points[chosen_index].id;
+                    state->travel_map_parked_x = screen_x;
+                    state->travel_map_parked_y = screen_y;
+                    state->travel_map_parked_valid = 1;
+                    state->selected_cursor_x = state->live_cursor_x;
+                    state->selected_cursor_y = state->live_cursor_y;
+                    snap_diag_marker(state, "TRAVEL_SELECT_SNAP", NULL);
+                    return 1;
+                }
+            }
+            {
+                const float step = 10.0f;
+                float cursor_x = contract.x;
+                float cursor_y = (float)contract.surface_height - contract.y;
+                dfu_ui_snap_rect point;
+
+                if (contract.surface_width <= 0 ||
+                    contract.surface_height <= 0)
+                    return 0;
+                if (direction == DFU_UI_SNAP_LEFT)
+                    cursor_x -= step;
+                else if (direction == DFU_UI_SNAP_RIGHT)
+                    cursor_x += step;
+                else if (direction == DFU_UI_SNAP_UP)
+                    cursor_y -= step;
+                else
+                    cursor_y += step;
+                if (cursor_x < usable.x)
+                    cursor_x = usable.x;
+                if (cursor_x > usable.x + usable.width - 1.0f)
+                    cursor_x = usable.x + usable.width - 1.0f;
+                if (cursor_y < usable.y)
+                    cursor_y = usable.y;
+                if (cursor_y > usable.y + usable.height - 1.0f)
+                    cursor_y = usable.y + usable.height - 1.0f;
+                point.x = cursor_x - 1.0f;
+                point.y = cursor_y - 1.0f;
+                point.width = 2.0f;
+                point.height = 2.0f;
+                state->owned_dpad_mask |= bit;
+                if (!snap_write_cursor(state, &contract, &point,
+                                       cold_start)) {
+                    snap_diag(state, "navigate", direction,
+                              walk.target_count,
+                              "travel-select-step-failed");
+                    return 1;
+                }
+                state->selected_cursor_x = state->live_cursor_x;
+                state->selected_cursor_y = state->live_cursor_y;
+                snap_diag(state, "navigate", direction, walk.target_count,
+                          "travel-select-step");
+                return 1;
+            }
+        } else if (state->travel_map_window == window &&
+                   state->travel_map_selected_region >= 0) {
+            /* Region view: DPad snaps between location dots.  The
+             * cursor starts from its current map position (nearest
+             * valid dot in the pressed direction); A then travels via
+             * the ordinary activation path.  Geometry and validity
+             * mirror the owner picking path (see generated table). */
+            int filter_dungeons = 0;
+            int filter_temples = 0;
+            int filter_homes = 0;
+            int filter_towns = 0;
+            int identifying = 0;
+            int finding = 0;
+            snap_vector2 zoom_offset;
+            int32_t zoomfactor = 0;
+            int zoom_ok = !state->travel_map_zoomed;
+
+            memset(&zoom_offset, 0, sizeof(zoom_offset));
+            if (state->travel_map_zoomed &&
+                state->travel_zoom_offset_field &&
+                state->travel_zoomfactor_field &&
+                snap_read_vector2_field(state->owner, window,
+                                        state->travel_zoom_offset_field,
+                                        &zoom_offset) &&
+                snap_read_i32_field(state->owner, window,
+                                    state->travel_zoomfactor_field,
+                                    &zoomfactor) &&
+                zoomfactor == 2 && zoom_offset.x >= 0.0f &&
+                zoom_offset.x <= 160.0f && zoom_offset.y >= 0.0f &&
+                zoom_offset.y <= 80.0f)
+                zoom_ok = 1;
+
+            if (zoom_ok && state->travel_filter_dungeons_field &&
+                state->travel_filter_temples_field &&
+                state->travel_filter_homes_field &&
+                state->travel_filter_towns_field &&
+                state->travel_identifying_field &&
+                state->travel_finding_location_field &&
+                snap_read_bool_field(state->owner, window,
+                                     state->travel_filter_dungeons_field,
+                                     &filter_dungeons) &&
+                snap_read_bool_field(state->owner, window,
+                                     state->travel_filter_temples_field,
+                                     &filter_temples) &&
+                snap_read_bool_field(state->owner, window,
+                                     state->travel_filter_homes_field,
+                                     &filter_homes) &&
+                snap_read_bool_field(state->owner, window,
+                                     state->travel_filter_towns_field,
+                                     &filter_towns) &&
+                snap_read_bool_field(state->owner, window,
+                                     state->travel_identifying_field,
+                                     &identifying) &&
+                snap_read_bool_field(state->owner, window,
+                                     state->travel_finding_location_field,
+                                     &finding) &&
+                !(identifying && finding) && native_panel &&
+                state->component_rectangle_method &&
+                state->component_size_method &&
+                snap_read_rect(state->owner,
+                               state->component_rectangle_method,
+                               native_panel, &panel_rect) &&
+                snap_read_vector2(state->owner,
+                                  state->component_size_method,
+                                  native_panel, &panel_size) &&
+                panel_size.x > 0.0f && panel_size.y > 0.0f &&
+                panel_rect.width > 0.0f && panel_rect.height > 0.0f &&
+                contract.surface_width > 0 &&
+                contract.surface_height > 0) {
+                const int32_t region = state->travel_map_selected_region;
+                const int32_t map_index = state->travel_map_index;
+                const float scale_x = panel_rect.width / panel_size.x;
+                const float scale_y = panel_rect.height / panel_size.y;
+                const float cursor_top_y =
+                    (float)contract.surface_height - contract.y;
+                float origin_x = 160.0f;
+                float origin_y = 80.0f;
+                int32_t exclude_pixel = -1;
+                int parked_origin = 0;
+                int act = 0;
+                int have_origin = 0;
+                int32_t origin_x32 = 0;
+                int32_t origin_y32 = 0;
+                size_t origin_index;
+
+                for (origin_index = 0;
+                     origin_index <
+                         sizeof(dfu_travel_origins) /
+                             sizeof(dfu_travel_origins[0]);
+                     ++origin_index) {
+                    if (dfu_travel_origins[origin_index].region == region &&
+                        dfu_travel_origins[origin_index].map_index ==
+                            map_index) {
+                        origin_x32 = dfu_travel_origins[origin_index].ox;
+                        origin_y32 = dfu_travel_origins[origin_index].oy;
+                        have_origin = 1;
+                        break;
+                    }
+                }
+                if (have_origin) {
+                    float cursor_bx =
+                        (contract.x - panel_rect.x) / scale_x;
+                    float cursor_by =
+                        (cursor_top_y - panel_rect.y) / scale_y;
+
+                    if (state->travel_region_parked_valid &&
+                        state->travel_region_parked_region == region &&
+                        state->travel_region_parked_map_index == map_index &&
+                        state->travel_region_parked_zoomed ==
+                            state->travel_map_zoomed &&
+                        (!state->travel_map_zoomed ||
+                         (state->travel_region_parked_zoom_x ==
+                              zoom_offset.x &&
+                          state->travel_region_parked_zoom_y ==
+                              zoom_offset.y)) &&
+                        state->travel_region_current_pixel_id >= 0 &&
+                        fabsf(contract.x - state->travel_region_parked_x) <=
+                            2.0f &&
+                        fabsf(cursor_top_y -
+                              state->travel_region_parked_y) <= 2.0f) {
+                        int32_t pmx =
+                            state->travel_region_current_pixel_id % 1000;
+                        int32_t pmy =
+                            state->travel_region_current_pixel_id / 1000;
+                        float repr_x;
+                        float repr_y;
+
+                        if (region == 19) {
+                            repr_x = (float)((pmx - 60) * 4 + 2);
+                            repr_y = (float)((pmy - 212) * 4 + 2);
+                        } else if (region == 61) {
+                            repr_x = (float)(440 + (pmx - 440) * 4 +
+                                             (pmx >= 440 ? 2 : -2));
+                            repr_y = (float)(340 + (pmy - 340) * 4 +
+                                             (pmy >= 340 ? 2 : -2));
+                        } else {
+                            repr_x = (float)pmx;
+                            repr_y = (float)pmy;
+                        }
+                        origin_x = repr_x - (float)origin_x32;
+                        origin_y = repr_y - (float)origin_y32;
+                        exclude_pixel =
+                            state->travel_region_current_pixel_id;
+                        parked_origin = 1;
+                        act = 1;
+                    } else if (cold_start || !pointer_available) {
+                        if (state->travel_map_zoomed) {
+                            origin_x = zoom_offset.x + 80.0f;
+                            origin_y = 120.0f - zoom_offset.y;
+                        }
+                        act = 1;
+                    } else if (cursor_bx >= 0.0f && cursor_bx < 320.0f &&
+                               cursor_by >= 12.0f && cursor_by < 172.0f) {
+                        if (state->travel_map_zoomed) {
+                            origin_x = zoom_offset.x + cursor_bx * 0.5f;
+                            origin_y = (80.0f - zoom_offset.y) +
+                                       (cursor_by - 12.0f) * 0.5f;
+                        } else {
+                            origin_x = cursor_bx;
+                            origin_y = cursor_by - 12.0f;
+                        }
+                        act = 1;
+                    }
+                }
+                if (act) {
+                    uint32_t begin =
+                        dfu_travel_location_region_start[region];
+                    uint32_t end =
+                        dfu_travel_location_region_start[region + 1];
+                    uint32_t index;
+                    uint32_t potential = 0;
+                    int best_index = -1;
+                    float best_ppx = 0.0f;
+                    float best_ppy = 0.0f;
+                    float best_score = 0.0f;
+
+                    for (index = begin; index < end; ++index) {
+                        uint32_t row = dfu_travel_location_rows[index];
+                        int32_t pixel_id = (int32_t)(row & 0x7FFFFu);
+                        int32_t type = (int32_t)((row >> 25) & 0xFu);
+                        int32_t mx;
+                        int32_t my;
+                        float repr_x;
+                        float repr_y;
+                        float ppx;
+                        float ppy;
+                        float dx;
+                        float dy;
+                        float score;
+                        int ahead;
+
+                        if (pixel_id == exclude_pixel)
+                            continue;
+                        if (snap_travel_type_filtered(
+                                type, filter_dungeons, filter_temples,
+                                filter_homes, filter_towns))
+                            continue;
+                        if (((row >> 30) & 1u) == 0u ||
+                            ((row >> 31) & 1u) == 0u)
+                            continue;
+                        mx = pixel_id % 1000;
+                        my = pixel_id / 1000;
+                        if (region == 19) {
+                            repr_x = (float)((mx - 60) * 4 + 2);
+                            repr_y = (float)((my - 212) * 4 + 2);
+                        } else if (region == 61) {
+                            repr_x = (float)(440 + (mx - 440) * 4 +
+                                             (mx >= 440 ? 2 : -2));
+                            repr_y = (float)(340 + (my - 340) * 4 +
+                                             (my >= 340 ? 2 : -2));
+                        } else {
+                            repr_x = (float)mx;
+                            repr_y = (float)my;
+                        }
+                        ppx = repr_x - (float)origin_x32;
+                        ppy = repr_y - (float)origin_y32;
+                        if (state->travel_map_zoomed) {
+                            if (ppx < zoom_offset.x ||
+                                ppx >= zoom_offset.x + 160.0f ||
+                                ppy < 80.0f - zoom_offset.y ||
+                                ppy >= 160.0f - zoom_offset.y)
+                                continue;
+                        } else if (ppx < 0.0f || ppx >= 320.0f ||
+                                   ppy < 0.0f || ppy >= 160.0f)
+                            continue;
+                        if (!parked_origin &&
+                            fabsf(ppx - origin_x) <= 1.0f &&
+                            fabsf(ppy - origin_y) <= 1.0f)
+                            continue;
+                        ++potential;
+                        dx = ppx - origin_x;
+                        dy = ppy - origin_y;
+                        switch (direction) {
+                        case DFU_UI_SNAP_RIGHT:
+                            ahead = dx > 0.0f;
+                            score = dx + fabsf(dy) * 2.0f;
+                            break;
+                        case DFU_UI_SNAP_LEFT:
+                            ahead = dx < 0.0f;
+                            score = -dx + fabsf(dy) * 2.0f;
+                            break;
+                        case DFU_UI_SNAP_DOWN:
+                            ahead = dy > 0.0f;
+                            score = dy + fabsf(dx) * 2.0f;
+                            break;
+                        default:
+                            ahead = dy < 0.0f;
+                            score = -dy + fabsf(dx) * 2.0f;
+                            break;
+                        }
+                        if (!ahead)
+                            continue;
+                        if (best_index >= 0 && score >= best_score)
+                            continue;
+                        if (((row >> 29) & 1u) == 0u &&
+                            !snap_travel_region_discovered(
+                                state, pixel_id, 0))
+                            continue;
+                        best_index = (int)index;
+                        best_score = score;
+                        best_ppx = ppx;
+                        best_ppy = ppy;
+                    }
+                    if (potential > 0) {
+                        state->owned_dpad_mask |= bit;
+                        if (best_index < 0) {
+                            snap_diag(state, "navigate", direction,
+                                      walk.target_count,
+                                      "travel-region-no-neighbor");
+                            return 1;
+                        }
+                        {
+                            float screen_x;
+                            float screen_y;
+
+                            if (state->travel_map_zoomed) {
+                                screen_x =
+                                    panel_rect.x +
+                                    ((best_ppx - zoom_offset.x) * 2.0f +
+                                     1.0f) *
+                                        scale_x;
+                                screen_y =
+                                    panel_rect.y +
+                                    ((best_ppy - (80.0f - zoom_offset.y)) *
+                                         2.0f +
+                                     13.0f) *
+                                        scale_y;
+                            } else {
+                                screen_x =
+                                    panel_rect.x +
+                                    (best_ppx + 0.5f) * scale_x;
+                                screen_y =
+                                    panel_rect.y +
+                                    (best_ppy + 12.5f) * scale_y;
+                            }
+                            dfu_ui_snap_rect point;
+
+                            if (screen_x < usable.x)
+                                screen_x = usable.x;
+                            if (screen_x > usable.x + usable.width - 1.0f)
+                                screen_x = usable.x + usable.width - 1.0f;
+                            if (screen_y < usable.y)
+                                screen_y = usable.y;
+                            if (screen_y > usable.y + usable.height - 1.0f)
+                                screen_y = usable.y + usable.height - 1.0f;
+                            point.x = screen_x - 1.0f;
+                            point.y = screen_y - 1.0f;
+                            point.width = 2.0f;
+                            point.height = 2.0f;
+                            if (!snap_write_cursor(state, &contract, &point,
+                                                   cold_start)) {
+                                snap_diag(state, "navigate", direction,
+                                          walk.target_count,
+                                          "travel-region-step-failed");
+                                return 1;
+                            }
+                            state->travel_region_current_pixel_id =
+                                (int32_t)(dfu_travel_location_rows[best_index] &
+                                          0x7FFFFu);
+                            state->travel_region_parked_region = region;
+                            state->travel_region_parked_map_index =
+                                map_index;
+                            state->travel_region_parked_x = screen_x;
+                            state->travel_region_parked_y = screen_y;
+                            state->travel_region_parked_valid = 1;
+                            state->travel_region_parked_zoom_x =
+                                zoom_offset.x;
+                            state->travel_region_parked_zoom_y =
+                                zoom_offset.y;
+                            state->travel_region_parked_zoomed =
+                                state->travel_map_zoomed;
+                            state->selected_cursor_x = state->live_cursor_x;
+                            state->selected_cursor_y = state->live_cursor_y;
+                            snap_diag_marker(state, "TRAVEL_REGION_SNAP",
+                                             NULL);
+                            return 1;
+                        }
+                    }
+                }
+            }
+        }
     }
     if (walk.target_count == 0)
         return 0;
@@ -12598,6 +14604,7 @@ static int snap_handle_button_once(dfu_ui_snap *state,
                      !npc_choice_selection_synchronized && !cold_start &&
                      !standard_list_selection_synchronized &&
                      !single_list_selection_synchronized &&
+                     !wizard_selection_synchronized &&
                      !character_return_restored &&
                      !state->character_sheet_return_pending &&
                      state->selected_identity != 0 &&
@@ -12643,6 +14650,46 @@ static int snap_handle_button_once(dfu_ui_snap *state,
         }
     }
     state->owned_dpad_mask |= bit;
+    if ((direction == DFU_UI_SNAP_LEFT || direction == DFU_UI_SNAP_RIGHT) &&
+        state->slider_edit_active && state->slider_edit_component &&
+        state->selected_identity == 0 && !selected_present &&
+        state->setup_wizard_last_identity == state->slider_edit_component) {
+        /* The cold/compare paths above cleared the selection before this
+         * press (the wizard contract reads cold on device), but the edit
+         * target is still the last wizard target: restore it so the step
+         * gate below can consume Left/Right as edit steps. */
+        for (size_t index = 0; index < walk.target_count; ++index) {
+            if (walk.targets[index].identity ==
+                (uintptr_t)state->slider_edit_component) {
+                selected_present = 1;
+                state->selected_identity = walk.targets[index].identity;
+                break;
+            }
+        }
+    }
+    if ((direction == DFU_UI_SNAP_LEFT || direction == DFU_UI_SNAP_RIGHT) &&
+        selected_present && state->selected_identity != 0 &&
+        snap_wizard_controls_window_is(state, window) &&
+        snap_component_is_slider(state,
+                                 (void *)state->selected_identity) &&
+        state->slider_edit_active &&
+        state->slider_edit_component == (void *)state->selected_identity) {
+        int step_result = snap_step_wizard_slider(
+            state, (void *)state->selected_identity,
+            direction == DFU_UI_SNAP_RIGHT ? 1 : -1);
+
+        /* In edit mode a moved or clamped-at-bound step is consumed here
+         * and focus stays on the slider; only a genuine failure falls
+         * through to geometry. */
+        if (step_result >= 0) {
+            if (step_result > 0)
+                (void)snap_park_slider_thumb(
+                    state, (void *)state->selected_identity);
+            snap_diag(state, "navigate", direction, walk.target_count,
+                      "wizard-slider-step");
+            return 1;
+        }
+    }
     list_action = SNAP_LIST_NOT_APPLICABLE;
     if (!cold_start && selected_present) {
         save_list_wrap = state->save_window_class &&
@@ -12672,6 +14719,7 @@ static int snap_handle_button_once(dfu_ui_snap *state,
         }
         if (list_action == SNAP_LIST_MOVED) {
             memset(&walk, 0, sizeof(walk));
+            walk.admit_controls = snap_wizard_controls_window_is(state, window);
             snap_collect_panel(state, panel, &usable, 0, &walk);
             for (size_t index = 0; index < walk.target_count; ++index) {
                 if (walk.metadata[index].is_list_row &&
@@ -12698,6 +14746,56 @@ static int snap_handle_button_once(dfu_ui_snap *state,
             }
         }
     }
+    if (!forced_list_target && wizard_admitted &&
+        !state->setup_wizard_pointer_owned) {
+        if (state->setup_wizard_focus == 2) {
+            if (direction == DFU_UI_SNAP_DOWN) {
+                state->owned_dpad_mask |= bit;
+                return 1;
+            }
+            {
+                int target_focus = direction == DFU_UI_SNAP_RIGHT ? 0 : 1;
+
+                if (snap_setup_wizard_establish(
+                        state, window, panel, &contract, &usable, &walk,
+                        target_focus, 1)) {
+                    snap_diag(state, "navigate", direction, walk.target_count,
+                              "wizard-list-focus");
+                    return 1;
+                }
+            }
+            state->owned_dpad_mask |= bit;
+            return 1;
+        }
+        if ((direction == DFU_UI_SNAP_LEFT ||
+             direction == DFU_UI_SNAP_RIGHT) &&
+            state->setup_wizard_focus >= 0 &&
+            state->setup_wizard_focus <= 1) {
+            int next_focus;
+
+            if (state->repeat_dispatch) {
+                state->owned_dpad_mask |= bit;
+                return 1;
+            }
+            next_focus = (state->setup_wizard_focus +
+                          (direction == DFU_UI_SNAP_RIGHT ? 1 : 2)) % 3;
+            if (next_focus == 2) {
+                if (snap_setup_wizard_focus_test(state, &walk, &contract)) {
+                    snap_diag(state, "navigate", direction, walk.target_count,
+                              "wizard-focus-test");
+                    return 1;
+                }
+            } else if (snap_setup_wizard_establish(
+                           state, window, panel, &contract, &usable, &walk,
+                           next_focus, 1)) {
+                snap_diag(state, "navigate", direction, walk.target_count,
+                          "wizard-list-focus");
+                return 1;
+            }
+            state->owned_dpad_mask |= bit;
+            return 1;
+        }
+    }
     if (!forced_list_target && single_list_active &&
         (direction == DFU_UI_SNAP_UP || direction == DFU_UI_SNAP_DOWN)) {
         /* A live single-list surface never reaches the flat geometry walker
@@ -12707,7 +14805,89 @@ static int snap_handle_button_once(dfu_ui_snap *state,
                   "single-list-no-row");
         return 1;
     }
-    if (!forced_list_target && (cold_start
+    if (!forced_list_target && !wizard_column_chosen &&
+        snap_wizard_controls_window_is(state, window)) {
+        wizard_column_current = (uintptr_t)state->selected_identity;
+        if (wizard_column_current == 0 && cold_start &&
+            state->setup_wizard_last_identity) {
+            /* Selection was cleared between presses (contract unavailable
+             * resets it at the surface centre); resume from the last
+             * wizard target instead of cold-restarting every press. */
+            for (size_t index = 0; index < walk.target_count; ++index) {
+                if (!walk.metadata[index].is_list_row &&
+                    walk.targets[index].identity ==
+                        (uintptr_t)state->setup_wizard_last_identity) {
+                    wizard_column_current = walk.targets[index].identity;
+                    reference_x = walk.targets[index].rect.x +
+                                  walk.targets[index].rect.width * 0.5f;
+                    reference_y = walk.targets[index].rect.y +
+                                  walk.targets[index].rect.height * 0.5f;
+                    selected_present = 1;
+                    break;
+                }
+            }
+        }
+        if (state->selected_identity == 0 && wizard_column_current == 0 &&
+            !state->repeat_dispatch &&
+            snap_setup_wizard_window_is(state, window) &&
+            !wizard_admitted) {
+            /* Cold origin in the wizard Options stage: first/last real
+             * option (Checkbox/Slider) in reading order, instead of the
+             * generic centre-lane winner (Play). */
+            size_t best_index = 0;
+            int found = 0;
+            int want_last = direction == DFU_UI_SNAP_UP ||
+                            direction == DFU_UI_SNAP_LEFT;
+
+            for (size_t index = 0; index < walk.target_count; ++index) {
+                void *component = (void *)walk.targets[index].identity;
+                int after_best;
+
+                if (walk.metadata[index].is_list_row ||
+                    (!snap_component_is_checkbox(state, component) &&
+                     !snap_component_is_slider(state, component)))
+                    continue;
+                if (!found) {
+                    best_index = index;
+                    found = 1;
+                    continue;
+                }
+                after_best =
+                    walk.targets[index].rect.y >
+                        walk.targets[best_index].rect.y ||
+                    (walk.targets[index].rect.y ==
+                         walk.targets[best_index].rect.y &&
+                     walk.targets[index].rect.x >
+                         walk.targets[best_index].rect.x);
+                if (want_last ? after_best : !after_best &&
+                       (walk.targets[index].rect.y <
+                            walk.targets[best_index].rect.y ||
+                        (walk.targets[index].rect.y ==
+                             walk.targets[best_index].rect.y &&
+                         walk.targets[index].rect.x <
+                             walk.targets[best_index].rect.x))) {
+                    best_index = index;
+                }
+            }
+            if (found) {
+                chosen_index = best_index;
+                wizard_column_chosen = 1;
+            }
+        } else if (selected_present && wizard_column_current != 0 &&
+                   !cold_start) {
+            size_t column_index;
+
+            if (dfu_ui_snap_choose_column_target(
+                    walk.targets, walk.target_count, wizard_column_current,
+                    reference_x, reference_y, direction,
+                    &column_index) == 0 &&
+                !walk.metadata[column_index].is_list_row) {
+                chosen_index = column_index;
+                wizard_column_chosen = 1;
+            }
+        }
+    }
+    if (!forced_list_target && !wizard_column_chosen && (cold_start
              ? dfu_ui_snap_choose_initial_target(
                    walk.targets, walk.target_count, reference_x, reference_y,
                    direction, &chosen_index)
@@ -12787,6 +14967,9 @@ static int snap_handle_button_once(dfu_ui_snap *state,
         snap_clear_selection(state);
         return 1;
     }
+    if (state->slider_edit_active &&
+        chosen->identity != (uintptr_t)state->slider_edit_component)
+        snap_slider_edit_end(state);
     state->selected_identity = chosen->identity;
     state->selected_listbox = walk.metadata[chosen_index].listbox;
     state->selected_list_index = walk.metadata[chosen_index].list_index;
@@ -12806,6 +14989,31 @@ static int snap_handle_button_once(dfu_ui_snap *state,
             state->conversation_pointer_owned = 0;
             (void)snap_clear_list_hover(state, state->selected_listbox);
         }
+    }
+    if (snap_wizard_controls_window_is(state, window)) {
+        char wizard_detail[256];
+
+        state->setup_wizard_last_identity = (void *)chosen->identity;
+        const char *wizard_kind =
+            walk.metadata[chosen_index].is_list_row
+                ? "row"
+                : snap_component_is_checkbox(state, (void *)chosen->identity)
+                      ? "checkbox"
+                      : snap_component_is_slider(state,
+                                                 (void *)chosen->identity)
+                            ? "slider"
+                            : "button";
+
+        (void)snprintf(
+            wizard_detail, sizeof(wizard_detail),
+            "dir=%d ref=%.0f,%.0f to=%.0f,%.0f,%.0f,%.0f kind=%s cold=%d "
+            "col=%d count=%zu",
+            (int)direction, (double)reference_x, (double)reference_y,
+            (double)chosen->rect.x, (double)chosen->rect.y,
+            (double)chosen->rect.width, (double)chosen->rect.height,
+            wizard_kind, cold_start, wizard_column_chosen,
+            walk.target_count);
+        dfu_diag_emit("wizard-nav", wizard_detail);
     }
     snap_diag(state, "navigate", direction, walk.target_count, "moved");
 #if DFU_UI_SNAP_PHASE45_STANDARD_LIST_RUNTIME == 2 || \
@@ -13029,6 +15237,11 @@ void dfu_ui_snap_tick_frame(dfu_ui_snap *state, uint64_t now_ns,
     /* O(1) only: retires an adopted single-list surface whose window is no
      * longer topmost so its hidden cursor cannot outlive the owner. */
     snap_single_list_observe_window(state);
+    if (state->slider_edit_active &&
+        state->selected_identity !=
+            (uintptr_t)state->slider_edit_component)
+        snap_slider_edit_end(state);
+    snap_setup_wizard_observe_window(state);
     snap_npc_choice_observe_window(state);
     if (automap_update_due)
         snap_automap_tick(state, now_ns);
@@ -13072,14 +15285,43 @@ void dfu_ui_snap_tick_frame(dfu_ui_snap *state, uint64_t now_ns,
                                  ? UINT64_MAX
                                  : now_ns + interval;
     previous_identity = state->selected_identity;
-    state->repeat_dispatch = 1;
-    state->owned_dpad_mask &= ~bit;
-    consumed = snap_handle_button_once(state, state->repeat_direction, 1);
-    state->owned_dpad_mask |= bit;
-    state->repeat_dispatch = 0;
-    if (!consumed || !state->repeat_active ||
-        state->selected_identity == previous_identity)
-        snap_stop_repeat(state);
+    {
+        int32_t slider_value_before = 0;
+        int slider_value_before_ok = 0;
+        float live_before_x = state->live_cursor_x;
+        float live_before_y = state->live_cursor_y;
+        int live_before_valid = state->live_cursor_valid;
+
+        if (state->slider_edit_active && state->slider_edit_component &&
+            (state->repeat_direction == DFU_UI_SNAP_LEFT ||
+             state->repeat_direction == DFU_UI_SNAP_RIGHT))
+            slider_value_before_ok = snap_read_i32(
+                state->owner, state->slider_get_value_method,
+                state->slider_edit_component, &slider_value_before);
+        state->repeat_dispatch = 1;
+        state->owned_dpad_mask &= ~bit;
+        consumed = snap_handle_button_once(state, state->repeat_direction, 1);
+        state->owned_dpad_mask |= bit;
+        state->repeat_dispatch = 0;
+        if (!consumed || !state->repeat_active)
+            snap_stop_repeat(state);
+        else if (slider_value_before_ok) {
+            int32_t slider_value_after;
+
+            if (!state->slider_edit_active ||
+                !snap_read_i32(state->owner, state->slider_get_value_method,
+                               state->slider_edit_component,
+                               &slider_value_after) ||
+                slider_value_after == slider_value_before)
+                snap_stop_repeat(state);
+        } else if (live_before_valid && state->live_cursor_valid &&
+                   (fabsf(state->live_cursor_x - live_before_x) > 0.5f ||
+                    fabsf(state->live_cursor_y - live_before_y) > 0.5f)) {
+            /* Cursor-only step (race-select map): keep repeating while
+             * the cursor actually moves. */
+        } else if (state->selected_identity == previous_identity)
+            snap_stop_repeat(state);
+    }
 }
 
 void dfu_ui_snap_tick(dfu_ui_snap *state, uint64_t now_ns)
@@ -13297,6 +15539,181 @@ static int snap_confirmation_choice_explicit(
     return 0;
 }
 
+/* B while a slider edit is active cancels it: restore the value saved on
+ * entry and consume the edge so it cannot also act as Back/Close. */
+static int snap_slider_edit_cancel(dfu_ui_snap *state)
+{
+    void *parameters[1];
+    int32_t saved;
+    int ok;
+
+    if (!state || !state->owner || !state->slider_edit_active ||
+        !state->slider_edit_component || !state->slider_set_value_method)
+        return 0;
+    {
+        void *component = state->slider_edit_component;
+
+        if (!snap_component_is_slider(state, component)) {
+            snap_slider_edit_end(state);
+            return 1;
+        }
+        saved = state->slider_edit_saved_value;
+        parameters[0] = &saved;
+        (void)snap_invoke(state->owner, state->slider_set_value_method,
+                          component, parameters, &ok);
+        snap_slider_edit_end(state);
+        (void)snap_park_slider_thumb(state, component);
+    }
+    return 1;
+}
+
+/* Advanced Settings has no B/Back route in the owner (AllowCancel is off
+ * and only its Close button saves and pops).  Its Close button is the small
+ * bottom-centre Button added directly to the NativePanel, so B activates
+ * exactly that owner button through the authentic click path. */
+static int snap_advanced_close_on_b(dfu_ui_snap *state)
+{
+    dfu_osk_ui_pointer_contract contract;
+    dfu_ui_snap_rect usable;
+    dfu_ui_snap_rect native_rect;
+    void *window = NULL;
+    void *panel = NULL;
+    void *components;
+    void *native_panel;
+    void *boxed_count;
+    void *unboxed_count;
+    int32_t count;
+    void *parameters[1];
+    int active = 0;
+    snap_walk walk;
+    void *close_button = NULL;
+    float best_y = -1.0f;
+    float center_x;
+    float native_bottom;
+    int ok;
+
+    if (!state || !state->owner || !state->advanced_settings_window_class ||
+        !state->owner->api.object_get_class ||
+        !state->component_trigger_mouse_click_method ||
+        !state->panel_components_method || !state->collection_count_method ||
+        !state->collection_item_method || !state->component_rectangle_method)
+        return 0;
+    if (!snap_get_navigation_contract(state, &contract) ||
+        !snap_active_window(state, &contract, &window, &panel, &usable,
+                            &active) ||
+        !active || !window ||
+        state->owner->api.object_get_class(window) !=
+            state->advanced_settings_window_class)
+        return 0;
+    /* The first ParentPanel component is the NativePanel (added by the
+     * window constructor before anything else).  Its screen rectangle is
+     * the resolution-independent reference for the bottom-centre Close
+     * button (25x9 in a 320x200 panel). */
+    components = snap_invoke(state->owner, state->panel_components_method,
+                             panel, NULL, &ok);
+    if (!ok || !components)
+        return 0;
+    boxed_count = snap_invoke(state->owner, state->collection_count_method,
+                              components, NULL, &ok);
+    if (!ok || !boxed_count || !state->owner->api.object_unbox)
+        return 0;
+    unboxed_count = state->owner->api.object_unbox(boxed_count);
+    if (!unboxed_count)
+        return 0;
+    memcpy(&count, unboxed_count, sizeof(count));
+    if (count <= 0)
+        return 0;
+    /* Component[0] is the ParentPanel Outline, not the NativePanel: pick
+     * the first component whose exact class is Panel (the NativePanel was
+     * constructed as a plain Panel; the Outline is an Outline subclass). */
+    native_panel = NULL;
+    for (int32_t component_index = 0; component_index < count;
+         ++component_index) {
+        void *candidate;
+
+        parameters[0] = &component_index;
+        candidate = snap_invoke(state->owner, state->collection_item_method,
+                                components, parameters, &ok);
+        if (!ok || !candidate)
+            break;
+        if (state->owner->api.object_get_class &&
+            state->owner->api.object_get_class(candidate) ==
+                state->panel_class) {
+            native_panel = candidate;
+            break;
+        }
+    }
+    if (!ok || !native_panel ||
+        !snap_read_rect(state->owner, state->component_rectangle_method,
+                        native_panel, &native_rect) ||
+        native_rect.width <= 0.0f || native_rect.height <= 0.0f)
+        return 0;
+    memset(&walk, 0, sizeof(walk));
+    snap_collect_panel(state, panel, &usable, 0, &walk);
+    if (walk.overflow)
+        return 0;
+    center_x = native_rect.x + native_rect.width * 0.5f;
+    native_bottom = native_rect.y + native_rect.height;
+    for (size_t index = 0; index < walk.target_count; ++index) {
+        const dfu_ui_snap_rect *rect = &walk.targets[index].rect;
+
+        if (rect->width <= native_rect.width * 0.11f &&
+            rect->height <= native_rect.height * 0.08f &&
+            fabsf(rect->x + rect->width * 0.5f - center_x) <=
+                native_rect.width * 0.02f &&
+            fabsf(rect->y + rect->height - native_bottom) <=
+                native_rect.height * 0.03f &&
+            rect->y > best_y) {
+            best_y = rect->y;
+            close_button = (void *)walk.targets[index].identity;
+        }
+    }
+    if (!close_button)
+        return 0;
+    (void)snap_invoke(state->owner,
+                      state->component_trigger_mouse_click_method, close_button,
+                      NULL, &ok);
+    return ok;
+}
+
+/* Buttonless click-anywhere MessageBox (e.g. CharacterSheet stat
+ * popups): the owner closes it from ParentPanel.OnMouseClick, which
+ * TriggerMouseClick on the ParentPanel raises authentically with no
+ * coordinates involved.  This bypasses the synthetic-pointer path,
+ * whose activation context collapses after the opening click's
+ * synthetic-mouse jump cleared managed UsingController. */
+static int snap_messagebox_click_anywhere_parent(dfu_ui_snap *state,
+                                                 void **panel_out)
+{
+    dfu_osk_ui_pointer_contract contract;
+    dfu_ui_snap_rect usable;
+    void *window = NULL;
+    void *panel = NULL;
+    int active = 0;
+    int click_anywhere = 0;
+
+    if (!state || !panel_out || !state->controller_mode || !state->owner ||
+        dfu_osk_is_visible(state->owner) ||
+        !state->owner->api.object_get_class || !state->message_box_class ||
+        !state->message_box_click_anywhere_field)
+        return 0;
+    if (!snap_get_navigation_contract(state, &contract) ||
+        !snap_active_window(state, &contract, &window, &panel, &usable,
+                            &active) ||
+        !active || !window || !panel)
+        return 0;
+    if (state->owner->api.object_get_class(window) !=
+        state->message_box_class)
+        return 0;
+    if (!snap_read_bool_field(state->owner, window,
+                              state->message_box_click_anywhere_field,
+                              &click_anywhere) ||
+        !click_anywhere)
+        return 0;
+    *panel_out = panel;
+    return 1;
+}
+
 int dfu_ui_snap_handle_confirmation_button(dfu_ui_snap *state,
                                            int yes_request, int down)
 {
@@ -13311,7 +15728,10 @@ int dfu_ui_snap_handle_confirmation_button(dfu_ui_snap *state,
                        : DFU_UI_SNAP_CONFIRMATION_B_MASK;
     if ((state->modal_blocked_mask & mask) != 0u) {
         if (!down) {
+            /* One physical release retires every fence for this button. */
             state->modal_blocked_mask &= ~mask;
+            state->confirmation_owned_mask &= ~mask;
+            state->character_sheet_return_blocked_mask &= ~mask;
             if (yes_request && !state->modal_window)
                 snap_diag_marker(state, "PARENT_A_FENCE_RELEASED", NULL);
         }
@@ -13319,7 +15739,9 @@ int dfu_ui_snap_handle_confirmation_button(dfu_ui_snap *state,
     }
     if ((state->confirmation_owned_mask & mask) != 0u) {
         if (!down) {
+            state->modal_blocked_mask &= ~mask;
             state->confirmation_owned_mask &= ~mask;
+            state->character_sheet_return_blocked_mask &= ~mask;
             if (yes_request && !state->modal_window)
                 snap_diag_marker(state, "PARENT_A_FENCE_RELEASED", NULL);
         }
@@ -13328,8 +15750,35 @@ int dfu_ui_snap_handle_confirmation_button(dfu_ui_snap *state,
     if (!down || !state->controller_mode || !state->owner ||
         dfu_osk_is_visible(state->owner))
         return 0;
-    if (!snap_find_confirmation_choices(state, &choices))
+    if (!snap_find_confirmation_choices(state, &choices)) {
+        if (!yes_request && snap_slider_edit_cancel(state)) {
+            state->confirmation_owned_mask |= mask;
+            return 1;
+        }
+        if (!yes_request && snap_advanced_close_on_b(state)) {
+            state->confirmation_owned_mask |= mask;
+            return 1;
+        }
+        if (yes_request && state->component_trigger_mouse_click_method) {
+            void *parent_panel = NULL;
+            int ok;
+
+            if (snap_messagebox_click_anywhere_parent(state,
+                                                      &parent_panel) &&
+                parent_panel) {
+                state->confirmation_owned_mask |= mask;
+                (void)snap_invoke(
+                    state->owner, state->component_trigger_mouse_click_method,
+                    parent_panel, NULL, &ok);
+                if (!ok) {
+                    state->confirmation_owned_mask &= ~mask;
+                    return 0;
+                }
+                return 1;
+            }
+        }
         return 0;
+    }
 
     /* A list activation can synchronously open a message box while the
      * native snap state still names the previous ListBox.  Rebase the generic
@@ -13561,6 +16010,61 @@ int dfu_ui_snap_handle_a(dfu_ui_snap *state, int down)
     }
 }
 
+    /* Slider edit toggle, fenced per physical press: A is delivered at
+     * level by both the edge event and the poll path, so without the owned
+     * latch one tap would enter and instantly confirm.  The fence is
+     * checked before the selected-slider test so the release is balanced
+     * even if selection changed mid-hold. */
+    if (state->slider_a_owned) {
+        if (!down)
+            state->slider_a_owned = 0;
+        return 1;
+    }
+    if (down && state->selected_identity &&
+        snap_component_is_slider(state, (void *)state->selected_identity)) {
+        void *slider = (void *)state->selected_identity;
+        dfu_osk_ui_pointer_contract slider_contract;
+        dfu_ui_snap_rect slider_usable;
+        void *slider_window = NULL;
+        void *slider_panel = NULL;
+        int slider_active = 0;
+
+        state->slider_a_owned = 1;
+        if (fresh_window_press || !state->controller_mode ||
+            dfu_osk_is_visible(state->owner) ||
+            !snap_get_navigation_contract(state, &slider_contract) ||
+            !snap_active_window(state, &slider_contract, &slider_window,
+                                &slider_panel, &slider_usable,
+                                &slider_active) ||
+            !slider_active ||
+            !snap_wizard_controls_window_is(state, slider_window))
+            return 1;
+        if (state->slider_edit_active &&
+            state->slider_edit_component == slider) {
+            snap_slider_edit_end(state);
+            (void)snap_park_slider_thumb(state, slider);
+            return 1;
+        }
+        if (!state->slider_edit_active &&
+            snap_read_i32(state->owner, state->slider_get_value_method, slider,
+                          &state->slider_edit_saved_value)) {
+            state->slider_edit_active = 1;
+            state->slider_edit_component = slider;
+            snap_slider_edit_apply_highlight(state, slider);
+            (void)snap_park_slider_thumb(state, slider);
+        }
+        return 1;
+    }
+    if (down && !fresh_window_press && state->setup_wizard_window &&
+        !state->setup_wizard_pointer_owned &&
+        (state->setup_wizard_focus == 0 || state->setup_wizard_focus == 1) &&
+        state->selected_is_list_row &&
+        (state->selected_listbox ==
+             state->setup_wizard_resolution_listbox ||
+         state->selected_listbox == state->setup_wizard_quality_listbox)) {
+        state->list_a_owned = 1;
+        return 1;
+    }
     /* A is an explicit admission edge for a window whose panel exposes
      * exactly one ListBox.  Without this, the first A on a freshly opened
      * save/load window falls through the non-list path and does nothing. */
