@@ -2385,6 +2385,14 @@ static const snap_owner_hook_profile snap_owner_hook_profiles[] = {
         snap_owner_on_gui_guard_ui326_20261130,
         snap_owner_listbox_draw_guard_ui326_20261130,
     },
+    /* Select-toggle hints where the bar has no room on wide screens. */
+    {
+        "e93e410071380b54fc50b84c71f22c026b8a69e6",
+        UINT64_C(0x220d574),
+        UINT64_C(0x2365334),
+        snap_owner_on_gui_guard_ui326_20261130,
+        snap_owner_listbox_draw_guard_ui326_20261130,
+    },
     /* Buffered FAR index */
     {
         "56e382edf369c08025cef0db6e4d5379301bb795",
